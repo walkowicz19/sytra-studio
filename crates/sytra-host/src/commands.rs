@@ -34,8 +34,9 @@ pub fn start_op(
                 }
             }
 
+            let base_model = crate::training_source::resolve(&mut spec.config)?;
             let model_entry = guider
-                .resolve_model(&spec.config.model)
+                .resolve_model(&base_model)
                 .ok_or_else(|| format!("Model '{}' not found in catalog", spec.config.model))?;
 
             // Check hardware resource availability
@@ -44,6 +45,8 @@ pub fn start_op(
                 .map_err(|e| e.to_string())?;
 
             spec.config.backend.kind = BackendResolver::resolve(spec.config.backend.kind);
+            let yaml = spec.config.to_yaml_string().map_err(|e| e.to_string())?;
+            std::fs::write(&spec.config_path, yaml).map_err(|e| format!("Cannot persist resolved training config: {e}"))?;
             Operation::Train(spec)
         }
         Operation::Merge(mut spec) => {
@@ -143,7 +146,8 @@ pub fn resume_op(
     if let Operation::Train(ref mut spec) = op {
         // Set resume path to latest checkpoint folder
         let adapter_path = &spec.config.output.adapter_path;
-        spec.config.output.resume_from = Some(adapter_path.join("checkpoint-latest"));
+        spec.config.output.resume_from = Some(crate::training_source::latest_checkpoint(adapter_path)?);
+        spec.config.init_adapter = None;
         start_op(op, runner, archive, guard, guider)
     } else {
         Err("Only training operations can be resumed".to_string())

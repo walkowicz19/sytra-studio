@@ -55,6 +55,7 @@ fn test_guider_and_resource_guard() {
     // Construct dummy TrainSpec
     let train_spec = TrainSpec {
         config: RunConfig {
+            init_adapter: None, performance: Default::default(),
             version: 1,
             run_id: None,
             train_mode: TrainMode::Sft,
@@ -94,7 +95,7 @@ fn test_guider_and_resource_guard() {
                 batch_size: 2,
                 max_seq_len: 2048,
                 save_every: 2,
-                packing: false,
+                packing: sytra_contracts::run_config::Packing::Enabled(false),
             },
             algo: Default::default(),
             output: RunOutput {

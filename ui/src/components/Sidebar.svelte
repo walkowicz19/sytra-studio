@@ -94,7 +94,7 @@
     >
       <i class="bi {themeStore.dark ? 'bi-sun-fill' : 'bi-moon-fill'}"></i>
     </button>
-    <span class="version">v1.2.0</span>
+    <span class="version">v1.2.5</span>
   </div>
 </aside>
 

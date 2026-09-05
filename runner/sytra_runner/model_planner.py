@@ -17,6 +17,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -32,7 +33,7 @@ from .architecture_adapters import (
     resolve_architecture_adapter,
     validate_adapter_payload,
 )
-from .gguf_meta import try_read_gguf_metadata
+from .gguf_meta import try_read_gguf_metadata, read_gguf_layer_sizes
 from .colibri_bridge import (
     COLIBRI_PREFERRED_FAMILIES,
     COLIBRI_STREAMING_FLOOR_TPS,
@@ -400,7 +401,7 @@ def _llama_server_version(launcher: list[str]) -> str | None:
 
 def _help_has(help_text: str, *needles: str) -> bool:
     lowered = help_text.lower()
-    return any(needle.lower() in lowered for needle in needles)
+    return any(re.search(r"(?<![\w-])" + re.escape(needle.lower()) + r"(?![\w-])", lowered) for needle in needles)
 
 
 def _find_vllm() -> list[str] | None:
@@ -502,6 +503,7 @@ def build_backend_plan(
     project_root: str | Path | None = None,
     force_gpu_layers: int | None = None,
     allow_cpu_only: bool = False,
+    moe_expert_offload: str = "auto",
 ) -> BackendPlan:
     if (
         context <= 0
@@ -514,6 +516,10 @@ def build_backend_plan(
             "Context, speculative verification positions, storage bandwidth, target TPS, "
             "and VRAM limit must be positive"
         )
+    if moe_expert_offload not in {"auto", "cpu", "off"}:
+        raise ModelCompatibilityError("moe_expert_offload must be auto, cpu, or off")
+    if force_gpu_layers is not None and force_gpu_layers < 0:
+        raise ModelCompatibilityError("GPU layers cannot be negative")
     artifact = inspect_model(model_path)
     reasons: list[str] = []
     warnings: list[str] = []
@@ -650,6 +656,12 @@ def build_backend_plan(
         launcher = _find_llama_server(root)
         help_text = _llama_server_help(launcher) if launcher else ""
         runtime_version = _llama_server_version(launcher) if launcher else None
+        layout = read_gguf_layer_sizes(artifact.model_path, artifact.n_layer) if artifact.n_layer else None
+        if cpu_kv_cache and not _help_has(help_text, "--no-kv-offload", "-nkvo"):
+            raise ModelCompatibilityError("Installed llama.cpp does not advertise CPU KV offload")
+        # If cache quant flags cannot be verified, budget the runtime's F16 default.
+        if not _help_has(help_text, "--cache-type-k", "-ctk"):
+            kv_plan = estimate_kv_cache(config, context_tokens=context, dtype="fp16", cpu_cache=cpu_kv_cache)
         offload = plan_llama_cpp_offload(
             weight_bytes=artifact.size_bytes,
             vram_budget_mb=vram_limit_mb,
@@ -658,27 +670,22 @@ def build_backend_plan(
             kv_bytes=kv_plan.estimated_bytes,
             cpu_count=os.cpu_count() or 4,
             windows=os.name == "nt",
+            cpu_kv_cache=cpu_kv_cache,
+            force_gpu_layers=force_gpu_layers,
+            layer_sizes=layout[0] if layout else None,
         )
-        llama_offload = offload
-        if force_gpu_layers is not None:
-            n_layer = artifact.n_layer or offload.n_layer or force_gpu_layers
-            gpu_layers = max(0, force_gpu_layers)
-            cpu_layers = max((n_layer or gpu_layers) - gpu_layers, 0)
-            llama_offload = LlamaCppOffloadPlan(
-                gpu_layers=gpu_layers,
-                cpu_layers=cpu_layers,
-                n_layer=offload.n_layer,
-                peak_vram_mb=offload.peak_vram_mb,
-                peak_ram_mb=offload.peak_ram_mb,
-                mmap=offload.mmap,
-                mlock=offload.mlock,
-                threads=offload.threads,
-                batch=offload.batch,
-                ubatch=offload.ubatch,
-                strategy="cpu-only" if gpu_layers == 0 else offload.strategy,
-                notes=offload.notes + (f"Forced n-gpu-layers={gpu_layers}.",),
+        if artifact.is_moe and moe_expert_offload != "off" and layout and sum(layout[1]) and _help_has(help_text, "--cpu-moe"):
+            candidate = plan_llama_cpp_offload(
+                weight_bytes=artifact.size_bytes, vram_budget_mb=vram_limit_mb, ram_budget_mb=ram_budget_mb,
+                n_layer=artifact.n_layer, kv_bytes=kv_plan.estimated_bytes, cpu_count=os.cpu_count() or 4,
+                windows=os.name == "nt", cpu_kv_cache=cpu_kv_cache, force_gpu_layers=force_gpu_layers,
+                layer_sizes=layout[0], expert_sizes=layout[1], cpu_moe=True,
             )
-            offload = llama_offload
+            if moe_expert_offload == "cpu" or (candidate.strategy != "insufficient-memory" and candidate.gpu_layers > offload.gpu_layers):
+                offload = candidate
+        elif moe_expert_offload == "cpu":
+            raise ModelCompatibilityError("CPU expert offload requires an MoE GGUF with readable tensor sizes and llama.cpp --cpu-moe support")
+        llama_offload = offload
         gpu_visible = bool(gpu_memory)
         if gpu_visible and offload.gpu_layers == 0 and not allow_cpu_only:
             compatible = False
@@ -715,6 +722,8 @@ def build_backend_plan(
                 "-ub",
                 str(offload.ubatch),
             ]
+            if offload.cpu_moe:
+                command.append("--cpu-moe")
             if help_text:
                 if _help_has(help_text, "-fa", "--flash-attn"):
                     command.extend(["-fa", "on" if flash_attention else "off"])
@@ -737,7 +746,7 @@ def build_backend_plan(
             reasons.extend(offload.notes)
             if artifact.is_moe:
                 warnings.append(
-                    "MoE GGUF: llama.cpp keeps inactive experts in mmap'd host memory. "
+                    "MoE GGUF: expert placement follows the resolved layer/CPU-expert plan. "
                     "Sytra does not claim native expert-pager speed unless .sytra-runtime.json exists."
                 )
             if artifact.n_expert and artifact.n_expert_used:

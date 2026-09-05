@@ -72,7 +72,7 @@ export interface TrainParams {
   batch_size:  number
   max_seq_len: number
   save_every:  number
-  packing:     boolean
+  packing:     boolean | 'auto'
 }
 
 export interface RunConfig {
@@ -85,7 +85,9 @@ export interface RunConfig {
   adapter:   AdapterConfig
   optim:     OptimConfig
   train:     TrainParams
-  output:    { adapter_path: string; resume_from?: string }
+  init_adapter?: string
+  performance?: { mode: 'auto' | 'safe' | 'fast' | 'custom' }
+  output:    { adapter_path: string; resume_from_checkpoint?: string; resume_from?: string }
 }
 
 export interface ModelEntry {

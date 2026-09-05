@@ -98,6 +98,8 @@ pub struct MergeConfig {
     pub tokenizer: TokenizerConfig,
     pub compat: CompatConfig,
     pub output: MergeOutput,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub performance: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
 impl MergeConfig {

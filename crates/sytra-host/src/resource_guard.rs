@@ -163,6 +163,7 @@ mod tests {
         let model = guider.catalog().first().expect("catalog");
         let spec = TrainSpec {
             config: sytra_contracts::run_config::RunConfig {
+                init_adapter: None, performance: Default::default(),
                 version: 1,
                 run_id: None,
                 train_mode: sytra_contracts::run_config::TrainMode::Sft,
@@ -202,7 +203,7 @@ mod tests {
                     batch_size: 2,
                     max_seq_len: 2048,
                     save_every: 2,
-                    packing: false,
+                    packing: sytra_contracts::run_config::Packing::Enabled(false),
                 },
                 algo: Default::default(),
                 output: sytra_contracts::run_config::RunOutput {

@@ -68,7 +68,7 @@ pub fn tool_definitions() -> &'static Value {
         },
         {
             "name": "list_catalog",
-            "description": "List the pinned Hugging Face catalog Sytra can download (verified Xet transfers). Each entry includes alerts (VRAM/RAM, MoE hybrid, gated license, Qwen3.5≠Qwen2, never import raw SafeTensors into Ollama). download_model and start_train require an exact model_id from this list.",
+            "description": "List the pinned Hugging Face catalog Sytra can download (verified Xet transfers). Each entry includes alerts (VRAM/RAM, MoE hybrid, gated license, Qwen3.5≠Qwen2, never import raw SafeTensors into Ollama). download_model requires an exact model_id; start_train also accepts local LoRA adapters whose base appears here.",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
         },
         {
@@ -118,14 +118,11 @@ pub fn tool_definitions() -> &'static Value {
         },
         {
             "name": "start_train",
-            "description": "Start a fine-tuning run (LoRA/QLoRA/DoRA; sft/dpo/orpo/cpo). Returns op_id immediately — poll get_run for progress. Only one operation runs at a time. `config` follows the run.yaml contract; unspecified fields get sensible defaults. Minimum: {\"model\": \"<catalog model_id>\", \"data\": {\"source\": \"local\", \"local\": {\"path\": \"data.jsonl\", \"format\": \"jsonl\", \"mapping\": {\"prompt\": \"prompt\", \"completion\": \"completion\"}}}}. Data sources: hf {repo_id, split}, local {path, format, mapping}, synthetic {generator_model, judge_model, mode, count, topic}, klayer {domain} (MCP export_dataset; omit domain to export all reviewed+user rows). The output is a LoRA ADAPTER, not a full model — call export_guide for how to merge it and run it in Ollama.",
+            "description": "Start a fine-tuning run (LoRA/QLoRA/DoRA; sft/dpo/orpo/cpo). Returns op_id immediately — poll get_run for progress. Only one operation runs at a time. `config` follows the run.yaml contract; unspecified fields get sensible defaults. Minimum: {\"model\": \"<catalog model_id>\", \"data\": {\"source\": \"local\", \"local\": {\"path\": \"data.jsonl\", \"format\": \"jsonl\", \"mapping\": {\"prompt\": \"prompt\", \"completion\": \"completion\"}}}}. Data sources: hf {repo_id, split}, local {path, format, mapping}, synthetic {generator_model, judge_model, mode, count, topic}, klayer {domain} (MCP export_dataset; omit domain to export all reviewed+user rows). To post-train, set config.init_adapter to a local adapter directory and choose a new output.adapter_path. To resume all Trainer state, set output.resume_from_checkpoint. The output is a LoRA ADAPTER, not a full model — call export_guide for how to merge it and run it in Ollama.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "config": {
-                        "type": "object",
-                        "description": "run.yaml-shaped config. Required: model, data. Optional: train_mode, adapter{type,rank,alpha,dropout,quant_bits}, optim{learning_rate,schedule,warmup_steps}, train{max_steps,batch_size,max_seq_len,save_every}, output{adapter_path}."
-                    }
+                    "config": serde_json::from_str::<Value>(include_str!("../../sytra-contracts/run.schema.json")).expect("valid training schema")
                 },
                 "required": ["config"],
                 "additionalProperties": false

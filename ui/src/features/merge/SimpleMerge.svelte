@@ -86,6 +86,7 @@
   let compat = $state<CompatResult | null>(null)
   let checking = $state(false)
   let submitting = $state(false)
+  let performanceMode = $state('auto')
 
   async function checkCompat(): Promise<CompatResult | null> {
     checking = true
@@ -117,6 +118,7 @@
     const needsBase = method === 'ties' || method === 'dare_ties'
     const weight = 1 / filled.length
     const config = {
+      performance: { mode: performanceMode },
       version: 1,
       merge_method: method,
       base_model: needsBase ? filled[0] : null,
@@ -241,6 +243,13 @@
           {/each}
         </div>
       </section>
+
+      <div class="field">
+        <label class="field-label" for="merge-performance">Performance</label>
+        <select id="merge-performance" class="select" bind:value={performanceMode}>
+          <option value="auto">Auto</option><option value="safe">Safe - low memory</option><option value="fast">Fast</option>
+        </select>
+      </div>
 
       <!-- Compat verdict -->
       {#if compat}

@@ -57,6 +57,7 @@ mod tests {
 
     fn base_config(method: MergeMethod, n_models: usize, verdict: Verdict) -> MergeConfig {
         MergeConfig {
+            performance: Default::default(),
             version: 1,
             op_id: None,
             merge_method: method,

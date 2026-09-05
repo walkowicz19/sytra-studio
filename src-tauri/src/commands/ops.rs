@@ -22,8 +22,11 @@ pub async fn start_train(
     app: AppHandle,
     config: Value,
 ) -> Result<String, String> {
+    let mut config = config;
+    sytra_host::training_source::normalize_aliases(&mut config)?;
     let mut run_config: RunConfig =
         serde_json::from_value(config.clone()).map_err(|e| format!("Bad train config: {e}"))?;
+    sytra_host::training_source::resolve(&mut run_config)?;
     let ws = &state.workspace;
     let dataset_dir = ws.join("runs").join("dataset_materialized");
     materialize_dataset_for_config(&mut run_config.data, run_config.train_mode, &dataset_dir)

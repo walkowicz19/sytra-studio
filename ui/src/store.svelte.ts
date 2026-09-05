@@ -324,6 +324,9 @@ export function createDefaultDatasetItem(source: 'hf' | 'local' | 'synthetic' | 
 
 // ─── Forms Shared States (Phase 4) ─────────────────────────────────────────────
 export const trainFormStore = $state({
+  workflow: 'fresh' as 'fresh' | 'continue' | 'resume',
+  sourceAdapter: '',
+  performanceMode: 'auto' as 'auto' | 'safe' | 'fast',
   model: 'mistralai/Mistral-7B-v0.1',
   trainMode: 'sft' as TrainMode,
   backend: 'auto' as BackendKind | 'auto',
@@ -372,11 +375,12 @@ export const trainFormStore = $state({
   batchSize: 2,
   maxSeqLen: 2048,
   saveEvery: 50,
-  packing: false,
+  packing: 'auto' as boolean | 'auto',
   outputPath: 'runs/adapter',
 })
 
 export const mergeFormStore = $state({
+  performanceMode: 'auto' as 'auto' | 'safe' | 'fast',
   mergeMethod: 'slerp' as MergeMethod,
   models: [
     { model: 'mistralai/Mistral-7B-v0.1', weight: 0.5 },

@@ -2,6 +2,8 @@
 
 Sytra Studio is a local, hardware-aware desktop app and MCP server for downloading models, fine-tuning, merging, and serving them on your machine.
 
+**1.2.5:** [Release notes](docs/releases/1.2.5.md), [continue an adapter](docs/ADAPTER_CONTINUATION.md), and [run MoE models on a small GPU](docs/LOW_GPU_MOE.md).
+
 ---
 
 # User Guide

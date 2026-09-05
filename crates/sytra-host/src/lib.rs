@@ -1,5 +1,6 @@
 pub mod backend_resolver;
 pub mod catalog;
+pub mod training_source;
 pub mod commands;
 pub mod convert;
 pub mod datasource;

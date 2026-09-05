@@ -220,17 +220,21 @@ impl Server {
         let record = self.archive.load(op_id).map_err(|e| e.to_string())?;
         let transcript_path = self.transcripts_dir().join(format!("{op_id}.jsonl"));
         let tail_lines = sytra_host::transcript::tail_jsonl(&transcript_path, tail);
+        let provenance = std::fs::read_to_string(record.artifact_path.join("sytra-provenance.json"))
+            .ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
         Ok(json!({
             "op_id": record.op_id.to_string(),
             "kind": record.kind,
             "status": record.status,
             "artifact_path": record.artifact_path.display().to_string(),
             "telemetry_tail": tail_lines,
+            "provenance": provenance,
         }))
     }
 
     fn tool_start_train(&self, args: &Value) -> Result<Value, String> {
-        let user_config = args.get("config").cloned().ok_or("missing 'config'")?;
+        let mut user_config = args.get("config").cloned().ok_or("missing 'config'")?;
+        sytra_host::training_source::normalize_aliases(&mut user_config)?;
 
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -252,18 +256,20 @@ impl Server {
             },
             "train": {
                 "max_steps": 200, "epochs": null, "batch_size": 2,
-                "max_seq_len": 2048, "save_every": 50, "packing": false
+                "max_seq_len": 2048, "save_every": 50, "packing": "auto"
             },
             "algo": {},
             "output": {
                 "adapter_path": format!("runs/mcp/adapter-{stamp}"),
-                "resume_from": null
+                "resume_from_checkpoint": null
             }
         });
         deep_merge(&mut merged, &user_config);
 
         let mut run_config: RunConfig =
             serde_json::from_value(merged).map_err(|e| format!("invalid train config: {e}"))?;
+
+        sytra_host::training_source::resolve(&mut run_config)?;
 
         // Materialize the dataset exactly like the GUI does.
         let dataset_dir = self

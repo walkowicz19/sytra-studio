@@ -5,7 +5,7 @@
    * hardware), and a quality preset. Everything else is derived.
    */
   import { onMount } from 'svelte'
-  import { run, resetRun, pushToast, hwStore } from '../../store.svelte'
+  import { run, resetRun, pushToast, hwStore, trainFormStore, uiMode, toggleUiMode } from '../../store.svelte'
   import { t } from '../../i18n.svelte'
   import { api } from '../../api'
   import { startWatchedOp } from '../shared/startWatchedOp'
@@ -141,7 +141,8 @@
         quant_bits: selectedRecipe.quant_bits ?? null,
       },
       optim: { learning_rate: 2e-4, schedule: 'cosine', warmup_steps: 20, weight_decay: 0.0, grad_accumulation_steps: 8 },
-      train: { max_steps: p.steps, batch_size: 2, max_seq_len: 2048, save_every: p.save, packing: false },
+      train: { max_steps: p.steps, batch_size: 2, max_seq_len: 2048, save_every: p.save, packing: 'auto' },
+      performance: { mode: 'auto' },
       output: { adapter_path: `runs/adapter-${Date.now()}` },
     }
 
@@ -166,6 +167,10 @@
 
   <div class="simple-scroll">
     <div class="simple-flow">
+
+      <button class="btn btn-ghost" onclick={() => { trainFormStore.workflow = 'continue'; if (!uiMode.advanced) toggleUiMode() }}>
+        Post-train from an existing adapter
+      </button>
 
       <!-- 01 · Data -->
       <section class="step">

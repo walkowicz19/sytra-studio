@@ -5,6 +5,44 @@ use sytra_contracts::run_config::BackendKind;
 static SYSTEM_RAM: OnceLock<Option<u64>> = OnceLock::new();
 static SYSTEM_VRAM: OnceLock<Option<u64>> = OnceLock::new();
 
+#[cfg(target_os = "windows")]
+fn windows_ram_mb() -> Option<u64> {
+    #[repr(C)]
+    struct MemoryStatus {
+        length: u32,
+        load: u32,
+        total_physical: u64,
+        available_physical: u64,
+        total_page_file: u64,
+        available_page_file: u64,
+        total_virtual: u64,
+        available_virtual: u64,
+        available_extended_virtual: u64,
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GlobalMemoryStatusEx(status: *mut MemoryStatus) -> i32;
+    }
+    let mut status = MemoryStatus {
+        length: std::mem::size_of::<MemoryStatus>() as u32,
+        load: 0,
+        total_physical: 0,
+        available_physical: 0,
+        total_page_file: 0,
+        available_page_file: 0,
+        total_virtual: 0,
+        available_virtual: 0,
+        available_extended_virtual: 0,
+    };
+    // SAFETY: repr(C) matches MEMORYSTATUSEX and the live, writable structure
+    // includes the length required by the Windows API. No retained pointer.
+    if unsafe { GlobalMemoryStatusEx(&mut status) } != 0 && status.total_physical > 0 {
+        Some(status.total_physical / (1024 * 1024))
+    } else {
+        None
+    }
+}
+
 pub struct BackendResolver;
 
 impl BackendResolver {
@@ -62,6 +100,10 @@ impl BackendResolver {
 
     pub fn detect_system_ram_mb() -> Option<u64> {
         *SYSTEM_RAM.get_or_init(|| {
+            #[cfg(target_os = "windows")]
+            if let Some(ram) = windows_ram_mb() {
+                return Some(ram);
+            }
             if cfg!(target_os = "windows") {
                 let output = Command::new("powershell")
                     .args([

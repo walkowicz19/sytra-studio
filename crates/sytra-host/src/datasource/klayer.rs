@@ -238,7 +238,7 @@ impl KlayerMcpClient {
             json!({
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {},
-                "clientInfo": { "name": "sytra-studio", "version": "1.2.0" }
+                "clientInfo": { "name": "sytra-studio", "version": env!("CARGO_PKG_VERSION") }
             }),
         )?;
         self.notify("notifications/initialized", json!({}))

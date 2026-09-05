@@ -36,6 +36,7 @@
     if (submitting) return
     submitting = true; resetRun()
     const config: any = {
+      performance: { mode: mergeFormStore.performanceMode },
       version: 1,
       merge_method: mergeFormStore.mergeMethod,
       base_model: mergeFormStore.baseModel || null,
@@ -84,6 +85,12 @@
 
   <div class="page-content">
     <div class="page-form-area">
+      <div class="field">
+        <label class="field-label" for="advanced-merge-performance">Performance</label>
+        <select id="advanced-merge-performance" class="select" bind:value={mergeFormStore.performanceMode}>
+          <option value="auto">Auto</option><option value="safe">Safe - low memory</option><option value="fast">Fast</option>
+        </select>
+      </div>
 
       <!-- Method -->
       <section class="card" id="section-merge-method">

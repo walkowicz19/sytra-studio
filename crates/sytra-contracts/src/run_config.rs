@@ -174,6 +174,7 @@ pub struct OptimConfig {
     pub schedule: Schedule,
     pub warmup_steps: u32,
     pub weight_decay: f64,
+    #[serde(alias = "gradient_accumulation_steps")]
     pub grad_accumulation_steps: u32,
 }
 
@@ -184,7 +185,20 @@ pub struct TrainParams {
     pub batch_size: u32,
     pub max_seq_len: u32,
     pub save_every: u64,
-    pub packing: bool,
+    pub packing: Packing,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Packing {
+    Enabled(bool),
+    Auto(AutoPacking),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AutoPacking {
+    Auto,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -200,6 +214,7 @@ pub struct AlgoConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunOutput {
     pub adapter_path: PathBuf,
+    #[serde(rename = "resume_from_checkpoint", alias = "resume_from")]
     pub resume_from: Option<PathBuf>,
 }
 
@@ -209,6 +224,10 @@ pub struct RunConfig {
     pub run_id: Option<Uuid>,
     pub train_mode: TrainMode,
     pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub init_adapter: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub performance: std::collections::BTreeMap<String, serde_json::Value>,
     pub backend: BackendConfig,
     pub data: DataSpec,
     pub adapter: AdapterConfig,

@@ -13,6 +13,10 @@ from typing import Any
 
 from . import telemetry
 from .config import MergeConfig
+from .performance.hardware import detect_hardware
+from .performance.planner import merge_plan, apply_cpu_threads
+from .performance.checkpoints import checkpoint_memory_gb, checkpoint_fingerprint, materialization_ready
+from .adapters import adapter_metadata
 from .xet_safety import apply_runtime_safety, child_process_env
 
 apply_runtime_safety()
@@ -47,9 +51,15 @@ def _local_snapshot(model_ref: str) -> str | None:
     repo_dir = os.path.join(hf_home, "hub", "models--" + model_ref.replace("/", "--"), "snapshots")
     if not os.path.isdir(repo_dir):
         return None
+    ref = os.path.join(os.path.dirname(repo_dir), "refs", "main")
+    if os.path.isfile(ref):
+        from pathlib import Path
+        revision = Path(ref).read_text(encoding="utf-8").strip()
+        snapshot = os.path.join(repo_dir, revision)
+        return snapshot if os.path.isdir(snapshot) else None
     snaps = [os.path.join(repo_dir, d) for d in os.listdir(repo_dir)]
     snaps = [s for s in snaps if os.path.isdir(s)]
-    return snaps[0] if snaps else None
+    return snaps[0] if len(snaps) == 1 else None
 
 
 def _probe_tensor(snapshot: str, name: str):
@@ -247,37 +257,45 @@ def configure_safety_limits(model_refs: list[str]) -> tuple[int, dict[str, str]]
     return threads, env_vars
 
 
-def _merge_lora_adapter(adapter_path: str, base_model: str, output_path: str):
+def _merge_lora_adapter(adapter_path: str, base_model: str, output_path: str, *, plan=None, dtype="bfloat16"):
     import gc
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from peft import PeftModel
 
     apply_runtime_safety()
-    configure_safety_limits([base_model, adapter_path])
+    if dtype not in {"bfloat16", "float16", "float32"}:
+        raise ValueError(f"Unsupported materialization dtype: {dtype}")
+    if plan is None:
+        hw = detect_hardware(torch)
+        snapshot = _local_snapshot(base_model)
+        size = checkpoint_memory_gb(snapshot, dtype) if snapshot else None
+        plan = merge_plan(hw, {}, adapter_memory_gb=size * 1.5 if size is not None else None)
+    apply_cpu_threads(plan.cpu_threads, torch)
     
     telemetry.emit_log(f"Merging LoRA adapter {adapter_path} into base model {base_model}...", stream="stdout")
     
     model = AutoModelForCausalLM.from_pretrained(
         base_model,
-        torch_dtype=torch.bfloat16,
+        torch_dtype=getattr(torch, dtype),
         low_cpu_mem_usage=True,
-        device_map="cpu"
+        device_map={"": torch.cuda.current_device()} if plan.adapter_materialization_device == "cuda" else "cpu"
     )
     gc.collect()
     
-    model = PeftModel.from_pretrained(model, adapter_path).merge_and_unload()
+    model = PeftModel.from_pretrained(model, adapter_path).merge_and_unload(safe_merge=True)
     gc.collect()
     
     os.makedirs(output_path, exist_ok=True)
     model.save_pretrained(output_path, safe_serialization=True, max_shard_size="1GB")
     
-    tokenizer = AutoTokenizer.from_pretrained(base_model)
+    tokenizer_source = adapter_path if os.path.isfile(os.path.join(adapter_path, "tokenizer_config.json")) else base_model
+    tokenizer = AutoTokenizer.from_pretrained(tokenizer_source)
     tokenizer.save_pretrained(output_path)
     telemetry.emit_log(f"LoRA merge completed: saved to {output_path}", stream="stdout")
 
 
-def write_mergekit_config(config_path: str) -> str:
+def write_mergekit_config(config_path: str, *, hardware=None) -> str:
     """Translate a Sytra merge.yaml into a mergekit-native config.
 
     Sytra-only keys (version, op_id, compat, output) are dropped. The
@@ -308,20 +326,43 @@ def write_mergekit_config(config_path: str) -> str:
             continue
         
         if os.path.isdir(model_ref) and os.path.exists(os.path.join(model_ref, "adapter_config.json")):
-            import json as _json
-            with open(os.path.join(model_ref, "adapter_config.json"), "r") as f:
-                adapter_cfg = _json.load(f)
-            base_model = adapter_cfg.get("base_model_name_or_path") or raw.get("base_model")
-            if not base_model:
-                raise ValueError(f"Could not determine base model for adapter: {model_ref}")
-            
             import hashlib
-            h = hashlib.md5(model_ref.encode("utf-8")).hexdigest()[:8]
-            temp_dir = os.path.join("runs", "temp_merged", f"adapter-{h}")
-            
-            if not os.path.exists(os.path.join(temp_dir, "config.json")):
-                _merge_lora_adapter(model_ref, base_model, temp_dir)
-            
+            import json
+            import tempfile
+            from pathlib import Path
+            from .backends.unsloth_sft import _dependency_versions
+
+            info = adapter_metadata(model_ref)
+            base_model = info["base_model_name_or_path"]
+            snapshot = _local_snapshot(base_model)
+            if info.get("revision"):
+                if os.path.isdir(base_model):
+                    raise ValueError("A local base with an adapter revision requires an explicitly pinned snapshot")
+                from huggingface_hub import snapshot_download
+                snapshot = snapshot_download(base_model, revision=info["revision"])
+            dtype = raw.get("dtype", "bfloat16")
+            base_hash = checkpoint_fingerprint(snapshot) if snapshot else None
+            cache_key = hashlib.sha256(json.dumps({"base": base_hash, "adapter": info["sha256"],
+                "dtype": dtype, "runtime": _dependency_versions()}, sort_keys=True).encode()).hexdigest()
+            cache_root = Path(config_path).resolve().parent / "materialized_adapters"
+            cache_root.mkdir(parents=True, exist_ok=True)
+            cached = cache_root / cache_key
+            if base_hash and materialization_ready(cached, cache_key):
+                temp_dir = str(cached)
+                telemetry.emit_event("adapter_cache", {"hit": True, "key": cache_key})
+            else:
+                temp_dir = tempfile.mkdtemp(prefix="materializing-", dir=cache_root)
+                hw = hardware or detect_hardware()
+                size = checkpoint_memory_gb(snapshot, dtype) if snapshot else None
+                adapter_plan = merge_plan(hw, raw.get("performance") or {}, adapter_memory_gb=size * 1.5 if size is not None else None)
+                telemetry.emit_event("adapter_materialization_plan", adapter_plan.to_dict())
+                _merge_lora_adapter(model_ref, snapshot or base_model, temp_dir, plan=adapter_plan, dtype=dtype)
+                (Path(temp_dir) / ".sytra-complete.json").write_text(json.dumps({"key": cache_key}), encoding="utf-8")
+                if base_hash and not cached.exists():
+                    Path(temp_dir).rename(cached)
+                    temp_dir = str(cached)
+                telemetry.emit_event("adapter_cache", {"hit": False, "key": cache_key, "reusable": bool(base_hash)})
+
             if isinstance(model_entry, dict):
                 model_entry["model"] = temp_dir
             else:
@@ -391,16 +432,32 @@ def run_real_merge(config: MergeConfig, config_path: str) -> int:
     model_refs = [entry["model"] if isinstance(entry, dict) else entry for entry in config.models]
     if config.base_model:
         model_refs.append(config.base_model)
-    _, safety_env = configure_safety_limits(model_refs)
-    env.update(safety_env)
-
-    mergekit_config = write_mergekit_config(config_path)
+    hardware = detect_hardware()
+    sizes = []
+    for ref in model_refs:
+        snapshot = _local_snapshot(ref)
+        sizes.append(checkpoint_memory_gb(snapshot, config.dtype) if snapshot else None)
+    expected_ram = sum(sizes) * 1.5 if sizes and all(size is not None for size in sizes) else None
+    plan = merge_plan(hardware, config.performance, estimated_ram_gb=expected_ram)
+    env.update(apply_cpu_threads(plan.cpu_threads))
+    telemetry.emit_event("hardware_profile", hardware.to_dict())
+    telemetry.emit_event("merge_plan", plan.to_dict())
+    mergekit_config = write_mergekit_config(config_path, hardware=hardware)
+    # Materialized adapters can now be compared numerically with their base.
+    # Repeat the lineage gate after resolving them, before launching MergeKit.
+    import dataclasses
+    import yaml
+    with open(mergekit_config, encoding="utf-8") as handle:
+        resolved_models = yaml.safe_load(handle).get("models", config.models)
+    kinship_error = check_task_vector_kinship(dataclasses.replace(config, models=resolved_models))
+    if kinship_error:
+        raise ValueError(kinship_error)
     cmd = [
         *mergekit_cmd(),
         mergekit_config,
         str(model_path),
         "--allow-crimes",
-        *mergekit_memory_flags(),
+        *plan.flags(),
     ]
 
     # stdin MUST be detached: the GUI host has no console, so any prompt
@@ -463,6 +520,15 @@ def run_real_merge(config: MergeConfig, config_path: str) -> int:
     if ret_code != 0:
         raise RuntimeError(f"mergekit-yaml exited with code {ret_code}")
 
+    from pathlib import Path
+    import json
+    from .backends.unsloth_sft import _dependency_versions
+    versions = _dependency_versions()
+    import importlib.metadata
+    versions["mergekit"] = importlib.metadata.version("mergekit")
+    (Path(model_path) / "sytra-provenance.json").write_text(json.dumps({
+        "versions": versions, "hardware": hardware.to_dict(), "merge_plan": plan.to_dict(),
+    }, indent=2), encoding="utf-8")
     telemetry.emit_metric(progress=1.0, stage="finished")
     telemetry.emit_done({
         "model_path": str(model_path),

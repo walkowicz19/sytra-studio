@@ -110,6 +110,10 @@
 
   async function startTrain() {
     if (submitting || run.status === 'running') return
+    if (trainFormStore.workflow !== 'fresh' && !trainFormStore.sourceAdapter.trim()) {
+      pushToast('error', 'Choose a source adapter or checkpoint directory')
+      return
+    }
     submitting = true; resetRun()
 
     let dataSpec: any = {}
@@ -211,7 +215,12 @@
       adapter: { type: trainFormStore.adapterKind, rank: trainFormStore.rank, alpha: trainFormStore.alpha, dropout: trainFormStore.dropout, target_modules: ['q_proj', 'k_proj', 'v_proj', 'o_proj'], quant_bits: trainFormStore.quantBits === 0 ? null : trainFormStore.quantBits },
       optim: { learning_rate: trainFormStore.lr, schedule: trainFormStore.schedule, warmup_steps: trainFormStore.warmupSteps, weight_decay: trainFormStore.weightDecay, grad_accumulation_steps: trainFormStore.gradAcc },
       train: { max_steps: trainFormStore.maxSteps, batch_size: trainFormStore.batchSize, max_seq_len: trainFormStore.maxSeqLen, save_every: trainFormStore.saveEvery, packing: trainFormStore.packing },
-      output: { adapter_path: trainFormStore.outputPath },
+      init_adapter: trainFormStore.workflow === 'continue' ? trainFormStore.sourceAdapter.trim() : undefined,
+      performance: { mode: trainFormStore.performanceMode },
+      output: {
+        adapter_path: trainFormStore.outputPath,
+        resume_from_checkpoint: trainFormStore.workflow === 'resume' ? trainFormStore.sourceAdapter.trim() : undefined,
+      },
     }
     try {
       await startWatchedOp('train', () => api.startTrain(config))
@@ -266,9 +275,27 @@
         <div class="card-header"><span class="text-label">Model & Backend</span></div>
         <div class="card-body grid-2">
           <div class="field col-2">
+            <label class="field-label" for="training-workflow">Starting point</label>
+            <select id="training-workflow" class="select" bind:value={trainFormStore.workflow}>
+              <option value="fresh">New adapter</option>
+              <option value="continue">Post-train from adapter</option>
+              <option value="resume">Resume interrupted run</option>
+            </select>
+          </div>
+          {#if trainFormStore.workflow !== 'fresh'}
+            <div class="field col-2">
+              <label class="field-label" for="source-adapter">{trainFormStore.workflow === 'resume' ? 'Trainer checkpoint directory' : 'Source adapter directory'}</label>
+              <input id="source-adapter" class="input input-mono" bind:value={trainFormStore.sourceAdapter} placeholder="D:/models/my-adapter/checkpoint-400" />
+              <span class="field-hint">{trainFormStore.workflow === 'resume' ? 'Restores weights, optimizer, scheduler, and step counter. Set steps to the total target.' : 'Keeps the saved adapter weights and structure. Starts a new optimizer and step counter; choose a separate output directory.'}</span>
+              {#if trainFormStore.workflow === 'continue'}
+                <button class="btn btn-ghost btn-sm" onclick={() => { trainFormStore.quantBits = 4; trainFormStore.adapterKind = 'qlora'; trainFormStore.lr = 1.5e-5; trainFormStore.maxSteps = 300; trainFormStore.outputPath = `runs/continued-${Date.now()}` }}>Apply continued SFT preset (4-bit, LR 1.5e-5, 300 steps)</button>
+              {/if}
+            </div>
+          {/if}
+          <div class="field col-2">
             <label class="field-label" for="input-model">Base Model</label>
             <input id="input-model" class="input input-mono" bind:value={trainFormStore.model} placeholder="org/model-name" />
-            <span class="field-hint">Hugging Face model ID or local path</span>
+            <span class="field-hint">Catalog base model ID, or local adapter directory (its base must be in the catalog)</span>
           </div>
           <div class="field">
             <label class="field-label" for="select-train-mode">Training Mode</label>
@@ -284,12 +311,21 @@
             <select id="select-backend" class="select" bind:value={trainFormStore.backend}>
               <option value="auto">Auto-detect</option>
               <option value="cuda">CUDA (NVIDIA)</option>
-              <option value="mps">MPS (Apple Silicon)</option>
-              <option value="cpu">CPU (slow)</option>
+
             </select>
           </div>
         </div>
       </section>
+
+      <div class="field">
+        <label class="field-label" for="performance-mode">Performance</label>
+        <select id="performance-mode" class="select" bind:value={trainFormStore.performanceMode}>
+          <option value="auto">Auto</option>
+          <option value="safe">Safe - low memory</option>
+          <option value="fast">Fast</option>
+        </select>
+        <span class="field-hint">Plans workers and memory use while preserving your training settings. Resolved settings appear in the run log.</span>
+      </div>
 
       <!-- Dataset Picker -->
       <section class="card" id="section-dataset">
@@ -560,6 +596,7 @@
       <!-- Adapter -->
       <section class="card" id="section-adapter">
         <div class="card-header"><span class="text-label">Adapter</span></div>
+        {#if trainFormStore.workflow !== 'fresh'}<p class="field-hint">Rank, alpha, dropout, and targets are inherited from the source adapter. The values below apply to new adapters.</p>{/if}
         <div class="card-body" style="display:flex; flex-direction:column; gap:var(--space-4)">
           <div class="grid-2">
             <div class="field">
@@ -651,16 +688,14 @@
               <label class="field-label" for="input-output-path">Output Path</label>
               <input id="input-output-path" class="input input-mono" bind:value={trainFormStore.outputPath} />
             </div>
-            <div class="toggle-row">
-              <div class="toggle-row-text">
-                <span class="field-label">Sequence Packing</span>
-                <span class="field-hint">Pack short sequences together</span>
+            <div class="field">
+                <label class="field-label" for="sequence-packing">Sequence packing</label>
+                <select id="sequence-packing" class="select" bind:value={trainFormStore.packing}>
+                  <option value="auto">Auto - when safe and useful</option>
+                  <option value={false}>Off</option>
+                  <option value={true}>On - requires compatible runtime</option>
+                </select>
               </div>
-              <label class="toggle" id="toggle-packing">
-                <input type="checkbox" bind:checked={trainFormStore.packing} />
-                <div class="toggle-track"><div class="toggle-thumb"></div></div>
-              </label>
-            </div>
           </div>
         </section>
       </div>
@@ -689,7 +724,7 @@
         <div class="summary-title">Config Summary</div>
         <div class="summary-row"><span class="summary-key">Model</span><span class="summary-val">{trainFormStore.model.split('/').pop()}</span></div>
         <div class="summary-row"><span class="summary-key">Mode</span><span class="summary-val">{trainFormStore.trainMode.toUpperCase()}</span></div>
-        <div class="summary-row"><span class="summary-key">Adapter</span><span class="summary-val">{trainFormStore.adapterKind.toUpperCase()} r={trainFormStore.rank}</span></div>
+        <div class="summary-row"><span class="summary-key">Adapter</span><span class="summary-val">{trainFormStore.workflow === 'fresh' ? `${trainFormStore.adapterKind.toUpperCase()} r=${trainFormStore.rank}` : 'Source adapter'}</span></div>
         <div class="summary-row"><span class="summary-key">Quant</span><span class="summary-val">{trainFormStore.quantBits === 0 ? 'None' : trainFormStore.quantBits + '-bit'}</span></div>
         <div class="summary-row"><span class="summary-key">Steps</span><span class="summary-val">{trainFormStore.maxSteps}</span></div>
         <div class="summary-row"><span class="summary-key">LR</span><span class="summary-val">{trainFormStore.lr.toExponential(1)}</span></div>

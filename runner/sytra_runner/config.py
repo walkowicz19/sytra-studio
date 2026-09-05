@@ -81,6 +81,8 @@ class RunConfig:
     algo: dict[str, Any]
     output: dict[str, Any]
     downloader: dict[str, Any] = field(default_factory=dict)
+    init_adapter: str | None = None
+    performance: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "RunConfig":
@@ -93,11 +95,51 @@ class RunConfig:
         if backend.get("kind") not in BACKEND_KINDS:
             raise ConfigError(f"unknown backend.kind: {backend.get('kind')!r}")
 
-        adapter = raw.get("adapter") or {}
+        adapter = dict(raw.get("adapter") or {})
         if adapter.get("type") not in ADAPTER_TYPES:
             raise ConfigError(f"unknown adapter.type: {adapter.get('type')!r}")
 
-        optim = raw.get("optim") or {}
+        optim = dict(raw.get("optim") or {})
+        train = dict(raw.get("train") or {})
+        accumulation = [block[key] for block, key in (
+            (optim, "grad_accumulation_steps"), (optim, "gradient_accumulation_steps"),
+            (train, "gradient_accumulation_steps"), (train, "grad_accumulation_steps"),
+        ) if key in block]
+        if accumulation and any(value != accumulation[0] for value in accumulation):
+            raise ConfigError("Conflicting gradient accumulation aliases")
+        if accumulation:
+            optim["grad_accumulation_steps"] = accumulation[0]
+        optim.pop("gradient_accumulation_steps", None)
+        train.pop("gradient_accumulation_steps", None)
+        train.pop("grad_accumulation_steps", None)
+        for name, value in (("batch_size", train.get("batch_size", 2)),
+                            ("max_seq_len", train.get("max_seq_len", 2048)),
+                            ("grad_accumulation_steps", optim.get("grad_accumulation_steps", 8))):
+            if type(value) is not int or value <= 0:
+                raise ConfigError(f"{name} must be a positive integer")
+        if train.get("packing", "auto") != "auto" and not isinstance(train.get("packing"), bool):
+            raise ConfigError("train.packing must be auto, true, or false")
+        output = dict(raw.get("output") or {})
+        legacy = output.pop("resume_from", None)
+        if legacy and output.get("resume_from_checkpoint") and legacy != output["resume_from_checkpoint"]:
+            raise ConfigError("Conflicting resume_from and resume_from_checkpoint")
+        if legacy:
+            output["resume_from_checkpoint"] = legacy
+        for name, value in (("init_adapter", raw.get("init_adapter")),
+                            ("resume_from_checkpoint", output.get("resume_from_checkpoint")),
+                            ("resume_from", legacy)):
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ConfigError(f"{name} must be a non-empty path or null")
+        for name in ("max_steps", "epochs", "save_every"):
+            if train.get(name) is not None and (type(train[name]) is not int or train[name] <= 0):
+                raise ConfigError(f"train.{name} must be positive or null")
+        if raw.get("init_adapter") and output.get("resume_from_checkpoint"):
+            raise ConfigError("init_adapter and resume_from_checkpoint are mutually exclusive")
+        from .performance.planner import validate_performance
+        try:
+            performance = validate_performance(raw.get("performance") or {})
+        except ValueError as exc:
+            raise ConfigError(str(exc)) from exc
         if optim.get("schedule") not in SCHEDULES:
             raise ConfigError(f"unknown optim.schedule: {optim.get('schedule')!r}")
 
@@ -111,10 +153,12 @@ class RunConfig:
             data=DataSpec.from_dict(raw["data"]),
             adapter=adapter,
             optim=optim,
-            train=raw.get("train") or {},
+            train=train,
             algo=raw.get("algo") or {},
-            output=raw.get("output") or {},
+            output=output,
             downloader=raw.get("downloader") or {},
+            init_adapter=raw.get("init_adapter"),
+            performance=performance,
         )
 
     @classmethod
@@ -136,6 +180,7 @@ class MergeConfig:
     compat_verdict: str
     compat_fingerprint: str | None
     output: dict[str, Any]
+    performance: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "MergeConfig":
@@ -160,6 +205,7 @@ class MergeConfig:
         if merge_method == "slerp" and len(models) > 2:
             raise ConfigError(f"slerp accepts at most 2 models, got {len(models)}")
 
+        from .performance.planner import validate_performance
         return cls(
             version=raw["version"],
             op_id=raw.get("op_id"),
@@ -171,6 +217,7 @@ class MergeConfig:
             compat_verdict=verdict,
             compat_fingerprint=compat.get("fingerprint"),
             output=raw.get("output") or {},
+            performance=validate_performance(raw.get("performance") or {}),
         )
 
     @classmethod

@@ -88,6 +88,7 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run an architecture engine's doctor during a dry-run preflight",
     )
+    parser.add_argument("--moe-expert-offload", choices=["auto", "cpu", "off"], default="auto", help="MoE GGUF expert placement; auto requires verified tensor sizes and runtime support")
     return parser
 
 
@@ -113,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
             project_root=args.project_root,
             force_gpu_layers=args.ngl,
             allow_cpu_only=args.allow_cpu_only,
+            moe_expert_offload=args.moe_expert_offload,
         )
     except ModelCompatibilityError as exc:
         logger.error("Model preflight failed: %s", exc)
