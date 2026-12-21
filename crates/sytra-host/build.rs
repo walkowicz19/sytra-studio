@@ -1,6 +1,7 @@
 use std::env;
 use std::fs::{self, File};
 use std::io::Write;
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 fn should_skip_dir(name: &str) -> bool {
@@ -71,6 +72,13 @@ fn main() {
         }
     }
 
+    let mut revision = std::collections::hash_map::DefaultHasher::new();
+    for (rel, abs) in &files {
+        rel.hash(&mut revision);
+        fs::read(abs).expect("read embedded runner file").hash(&mut revision);
+    }
+    writeln!(out, "pub const EMBEDDED_RUNNER_REVISION: &str = \"{:016x}\";", revision.finish())
+        .expect("write runner revision");
     writeln!(out, "pub static EMBEDDED_RUNNER_FILES: &[(&str, &[u8])] = &[")
         .expect("write slice header");
     for (rel, abs) in files {

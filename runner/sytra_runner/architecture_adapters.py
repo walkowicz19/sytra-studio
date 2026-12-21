@@ -303,6 +303,23 @@ def adapter_by_id(adapter_id: str) -> ArchitectureAdapter | None:
     return next((adapter for adapter in BUILTIN_ADAPTERS if adapter.id == adapter_id), None)
 
 
+def native_forward_candidate(adapter: ArchitectureAdapter, model_type: str) -> bool:
+    """Match the linked forward families in sytra-engine/src/adapter.rs.
+
+    The engine's doctor still validates tensor layout, quantization and oracle.
+    Indexable architectures without a linked forward kernel use external runtimes.
+    """
+    forward_model_types = {
+        "sytra-qwen3-moe": "qwen3_moe",
+        "sytra-kimi-k2.7-code": "kimi_k25",
+        "sytra-qwen2-moe": "qwen2_moe",
+        "sytra-mixtral": "mixtral",
+        "sytra-olmoe": "olmoe",
+        "sytra-granite-moe": "granitemoe",
+    }
+    return forward_model_types.get(adapter.id) == model_type
+
+
 def _model_config(config: dict[str, Any]) -> dict[str, Any]:
     """Return the language-model config from common multimodal wrappers."""
 

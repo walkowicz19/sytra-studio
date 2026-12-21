@@ -8,7 +8,6 @@ use crate::mcp_install::safe_relative_components;
 include!(concat!(env!("OUT_DIR"), "/embedded_runner.rs"));
 
 const RUNNER_STAMP_FILE: &str = ".sytra-runner-version";
-const RUNNER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn find_project_root() -> Option<PathBuf> {
     let mut fallback = None;
@@ -68,11 +67,12 @@ pub fn ensure_runner_deployed(workspace: &Path) -> std::io::Result<bool> {
     }
 
     let runner_dir = workspace.join("runner");
+    let runner_version = format!("{}:{}", env!("CARGO_PKG_VERSION"), EMBEDDED_RUNNER_REVISION);
     let stamp_path = runner_dir.join(RUNNER_STAMP_FILE);
     let already_current = runner_dir.join("sytra_runner").join("__init__.py").is_file()
         && runner_dir.join("pyproject.toml").is_file()
         && fs::read_to_string(&stamp_path)
-            .map(|s| s.trim() == RUNNER_VERSION)
+            .map(|s| s.trim() == runner_version)
             .unwrap_or(false);
     if already_current {
         return Ok(false);
@@ -105,7 +105,7 @@ pub fn ensure_runner_deployed(workspace: &Path) -> std::io::Result<bool> {
         }
     }
 
-    fs::write(stamp_path, format!("{RUNNER_VERSION}\n"))?;
+    fs::write(stamp_path, format!("{runner_version}\n"))?;
     Ok(true)
 }
 

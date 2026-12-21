@@ -3,6 +3,29 @@ use tauri::State;
 use crate::state::AppState;
 
 #[tauri::command]
+pub async fn provision_llama_runtime(state: State<'_, AppState>) -> Result<(), String> {
+    let workspace = state.workspace.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if !cfg!(all(target_os = "windows", target_arch = "x86_64")) {
+            return Err("Automatic CUDA runtime installation is available on Windows x64. Install llama.cpp for your platform.".into());
+        }
+        static INSTALL_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = INSTALL_LOCK.try_lock().map_err(|_| "llama.cpp installation is already running".to_string())?;
+        let mut command = std::process::Command::new(sytra_host::workspace::python_executable(&workspace));
+        sytra_host::apply_desktop_priority(&mut command);
+        let output = command
+            .arg(workspace.join("runner/scripts/provision_llama_cpp.py"))
+            .arg("--project-root").arg(&workspace)
+            .current_dir(&workspace)
+            .output().map_err(|error| error.to_string())?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+        }
+        Ok(())
+    }).await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 pub fn get_model_settings(state: State<'_, AppState>, model_path: String) -> Result<sytra_host::model_settings::ModelSettings, String> {
     sytra_host::model_settings::load(&state.workspace, std::path::Path::new(&model_path))
 }
@@ -178,12 +201,38 @@ pub fn save_chat_agent(
     state: State<'_, AppState>,
     agent: sytra_host::chat_agents::AgentProfile,
 ) -> Result<sytra_host::chat_agents::AgentProfile, String> {
-    sytra_host::chat_agents::save_agent(&state.workspace, agent)
+    let saved = sytra_host::chat_agents::save_agent(&state.workspace, agent)?;
+    sytra_host::agent_runtime::start_for_scheduled_agents(&state.workspace);
+    Ok(saved)
 }
 
 #[tauri::command]
 pub fn delete_chat_agent(state: State<'_, AppState>, id: String) -> Result<(), String> {
-    sytra_host::chat_agents::delete_agent(&state.workspace, &id)
+    let dedicated = sytra_host::chat_agents::list_agents(&state.workspace)?
+        .iter().any(|agent| agent.id == id && agent.computer_mode == "dedicated");
+    let result = sytra_host::chat_agents::delete_agent(&state.workspace, &id);
+    if result.is_ok() {
+        let workspace = state.workspace.clone();
+        std::thread::spawn(move || {
+            let operation = if dedicated { "computer_stop" } else { "cancel" };
+            let _ = sytra_host::agent_runtime::dispatch(&workspace, operation, &serde_json::json!({"agent_id": id}));
+        });
+    }
+    result
+}
+
+#[tauri::command]
+pub async fn agent_runtime(
+    state: State<'_, AppState>,
+    operation: String,
+    payload: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    if !matches!(operation.as_str(), "status" | "enable" | "run" | "cancel" | "computer_stop" | "startup") {
+        return Err("Unknown agent runtime control operation.".into());
+    }
+    let workspace = state.workspace.clone();
+    tauri::async_runtime::spawn_blocking(move || sytra_host::agent_runtime::dispatch(&workspace, &operation, &payload))
+        .await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -284,24 +333,8 @@ pub fn voice_status(state: State<'_, AppState>) -> sytra_host::VoiceRuntimeStatu
 }
 
 #[tauri::command]
-pub fn setup_kokoro_voice(state: State<'_, AppState>) -> sytra_host::VoiceRuntimeStatus {
-    state.voice.setup_kokoro_async()
-}
-
-#[tauri::command]
-pub async fn voice_synthesize(
-    state: State<'_, AppState>,
-    text: String,
-    voice: Option<String>,
-    speed: Option<f32>,
-    lang: Option<String>,
-) -> Result<sytra_host::VoiceAudioResponse, String> {
-    let svc = state.voice.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        svc.synthesize(&text, voice.as_deref(), speed, lang.as_deref())
-    })
-    .await
-    .map_err(|e| e.to_string())?
+pub fn setup_whisper_voice(state: State<'_, AppState>) -> sytra_host::VoiceRuntimeStatus {
+    state.voice.setup_whisper_async()
 }
 
 #[tauri::command]
@@ -309,9 +342,10 @@ pub async fn voice_transcribe(
     state: State<'_, AppState>,
     audio_base64: String,
     language: Option<String>,
+    partial: Option<bool>,
 ) -> Result<sytra_host::VoiceTranscriptResponse, String> {
     let svc = state.voice.clone();
-    tauri::async_runtime::spawn_blocking(move || svc.transcribe(&audio_base64, language.as_deref()))
+    tauri::async_runtime::spawn_blocking(move || svc.transcribe(&audio_base64, language.as_deref(), partial.unwrap_or(false)))
         .await
         .map_err(|e| e.to_string())?
 }

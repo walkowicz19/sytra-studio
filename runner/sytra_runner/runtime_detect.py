@@ -5,6 +5,9 @@ import os
 import shutil
 from pathlib import Path
 
+LLAMA_CPP_RELEASE = "b13489"
+LLAMA_CPP_INSTALL_DIR = Path(".tools/llama.cpp-bin") / LLAMA_CPP_RELEASE
+
 
 def _command_override(env_name: str) -> list[str] | None:
     import shlex
@@ -69,18 +72,29 @@ def find_llama_server(project_root: Path | None = None) -> list[str] | None:
     override = _command_override("SYTRA_LLAMA_SERVER")
     if override:
         return override
+    roots = project_roots(project_root)
+    names = ("llama-server.exe", "llama-server")
+    def provisioned(root: Path) -> Path | None:
+        directory = root / LLAMA_CPP_INSTALL_DIR
+        if (directory / ".provision-ok").is_file():
+            return _existing_file(*(directory / name for name in names))
+        return None
+
+    if roots and (found := provisioned(roots[0])):
+        return [str(found)]
     executable = shutil.which("llama-server") or shutil.which("llama-server.exe")
     if executable:
         return [executable]
 
-    names = ("llama-server.exe", "llama-server")
     suffixes = (
         Path(".tools/llama.cpp/build/bin/Release"),
         Path(".tools/llama.cpp/build/bin/Debug"),
         Path(".tools/llama.cpp/build/bin"),
         Path(".tools/llama.cpp-bin"),
     )
-    for root in project_roots(project_root):
+    for root in roots:
+        if found := provisioned(root):
+            return [str(found)]
         for suffix in suffixes:
             for name in names:
                 found = _existing_file(root / suffix / name)

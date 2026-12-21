@@ -418,8 +418,23 @@ pub fn tool_definitions() -> &'static Value {
         },
         {
             "name": "get_voice_status",
-            "description": "Return Kokoro-82M / Whisper voice runtime status, model readiness, and available voices.",
+            "description": "Return local multilingual Whisper recognition runtime and model readiness.",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+        },
+        {
+            "name": "agent_runtime_status",
+            "description": "Read the persistent local agent scheduler state and recent per-agent results.",
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+        },
+        {
+            "name": "run_agent_routine",
+            "description": "Queue the saved routine of a registered agent in the local background runtime.",
+            "inputSchema": { "type": "object", "properties": { "agent_id": { "type": "string" } }, "required": ["agent_id"], "additionalProperties": false }
+        },
+        {
+            "name": "cancel_agent_routine",
+            "description": "Cancel a queued or running routine of a registered agent.",
+            "inputSchema": { "type": "object", "properties": { "agent_id": { "type": "string" } }, "required": ["agent_id"], "additionalProperties": false }
         }
     ])
     })

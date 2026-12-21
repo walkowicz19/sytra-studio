@@ -14,6 +14,89 @@ from sytra_runner.model_planner import (
     build_backend_plan,
     inspect_model,
 )
+from gguf_test_file import write_metadata_gguf
+
+
+def test_modern_moe_gguf_split_selects_base_and_every_shard(tmp_path, monkeypatch):
+    import sytra_runner.model_planner as planner
+
+    metadata = {
+        "general.architecture": "qwen4exp",
+        "qwen4exp.block_count": 40,
+        "qwen4exp.expert_count": 256,
+        "qwen4exp.expert_used_count": 8,
+        "split.count": 2,
+    }
+    shard1 = write_metadata_gguf(tmp_path / "Qwen4-00001-of-00002.gguf", metadata)
+    shard2 = write_metadata_gguf(tmp_path / "Qwen4-00002-of-00002.gguf", metadata)
+    projector = write_metadata_gguf(tmp_path / "mmproj-BF16.gguf", {"general.architecture": "clip"})
+    write_metadata_gguf(tmp_path / "dflash-Qwen4.gguf", {"general.architecture": "dflash"})
+    artifact = inspect_model(tmp_path)
+    assert artifact.model_path == str(shard1.resolve())
+    assert artifact.size_bytes == sum(path.stat().st_size for path in (shard1, shard2, projector))
+    assert artifact.is_moe and artifact.n_expert == 256
+    assert inspect_model(shard2).model_path == artifact.model_path
+
+    monkeypatch.setenv("SYTRA_LLAMA_SERVER", "fake-llama-server")
+    monkeypatch.setattr(planner, "_visible_gpu_memory_mb", lambda: [])
+    monkeypatch.setattr(planner, "_llama_server_help", lambda _: "--jinja")
+    monkeypatch.setattr(planner, "_llama_server_version", lambda _: "version: 0.1.0-dev (build 10423, commit a94d563ed)")
+    old = build_backend_plan(tmp_path, vram_limit_mb=4096, ram_limit_mb=4096)
+    assert not old.compatible and not old.command
+    assert any("b13489" in reason for reason in old.reasons)
+    monkeypatch.setattr(planner, "_llama_server_version", lambda _: "version: 1.2.0 (build 13489)")
+    new = build_backend_plan(tmp_path, vram_limit_mb=4096, ram_limit_mb=4096)
+    assert new.compatible and new.backend == "llama_cpp"
+    assert new.command[new.command.index("-m") + 1] == str(shard1.resolve())
+    assert "--jinja" in new.command
+    shard2.unlink()
+    with pytest.raises(ModelCompatibilityError, match="Missing GGUF shard"):
+        inspect_model(shard1)
+
+
+def test_kairos_gguf_uses_architecture_metadata(tmp_path, monkeypatch):
+    import sytra_runner.model_planner as planner
+
+    monkeypatch.setenv("SYTRA_LLAMA_SERVER", "fake-llama-server")
+    monkeypatch.setattr(planner, "_visible_gpu_memory_mb", lambda: [])
+    monkeypatch.setattr(planner, "_llama_server_version", lambda _: "version: 1.2.0 (build 13489)")
+    for architecture in ("inkling2_loop", "k2-horizon"):
+        model = write_metadata_gguf(tmp_path / f"kairos-{architecture}.gguf", {
+            "general.architecture": architecture,
+            f"{architecture}.expert_count": 128,
+            f"{architecture}.expert_used_count": 4,
+            f"{architecture}.block_count": 36,
+        })
+        plan = build_backend_plan(model, vram_limit_mb=4096, ram_limit_mb=4096)
+        assert plan.compatible and plan.backend == "llama_cpp"
+        assert plan.artifact.architecture == architecture and plan.artifact.is_moe
+        assert plan.estimates["helix_resource_plan"] is None
+
+
+def test_modern_llama_moe_cache_stays_inside_vram_budget(tmp_path, monkeypatch):
+    from dataclasses import replace
+    import sytra_runner.model_planner as planner
+
+    model = write_metadata_gguf(tmp_path / "kairos.gguf", {
+        "general.architecture": "inkling2_loop",
+        "inkling2_loop.block_count": 4,
+        "inkling2_loop.expert_count": 128,
+        "inkling2_loop.expert_used_count": 4,
+    })
+    mib = 1024**2
+    artifact = replace(inspect_model(model), size_bytes=4096 * mib)
+    monkeypatch.setattr(planner, "inspect_model", lambda _: artifact)
+    monkeypatch.setattr(planner, "read_gguf_layer_sizes", lambda *_: ([1024 * mib] * 4, [896 * mib] * 4))
+    monkeypatch.setattr(planner, "_visible_gpu_memory_mb", lambda: [])
+    monkeypatch.setattr(planner, "_llama_server_help", lambda _: "--cpu-moe --moe-cache-mib")
+    monkeypatch.setattr(planner, "_llama_server_version", lambda _: "version: 1.2.0 (build 13489)")
+    monkeypatch.setenv("SYTRA_LLAMA_SERVER", "fake-llama-server")
+    plan = build_backend_plan(model, vram_limit_mb=2048, ram_limit_mb=8192, moe_expert_offload="cpu")
+    assert plan.compatible and "--cpu-moe" in plan.command
+    cache_mb = int(plan.command[plan.command.index("--moe-cache-mib") + 1])
+    assert cache_mb == plan.estimates["moe_cache_mb"]
+    assert 0 < cache_mb <= 2048
+    assert plan.llama_offload.peak_vram_mb <= 2048
 
 
 def test_gguf_uses_llama_cpp_with_real_server_command(tmp_path, monkeypatch):
@@ -246,7 +329,7 @@ def test_vllm_uses_cpu_uva_for_model_that_fits_combined_memory(tmp_path, monkeyp
     assert "--cpu-offload-params" in plan.command
 
 
-def test_kimi_k3_indexed_checkpoint_routes_to_native_sytra(tmp_path, monkeypatch):
+def test_kimi_k3_indexed_checkpoint_uses_vllm_without_forward_kernel(tmp_path, monkeypatch):
     model = _write_safetensors_model(
         tmp_path / "kimi",
         config={
@@ -265,6 +348,65 @@ def test_kimi_k3_indexed_checkpoint_routes_to_native_sytra(tmp_path, monkeypatch
     (model / "tokenizer.json").write_text("{}", encoding="utf-8")
     _write_runtime_manifest(model, "sytra-kimi-k3", "kimi_k3")
     monkeypatch.setenv("SYTRA_ENGINE_COMMAND", "fake-sytra-engine")
+    monkeypatch.setenv("SYTRA_VLLM_COMMAND", "fake-vllm")
+
+    plan = build_backend_plan(model, vram_limit_mb=2048, ram_limit_mb=2048)
+    assert plan.compatible
+    assert plan.backend == "vllm"
+    assert plan.artifact.adapter_id == "sytra-kimi-k3"
+    assert not plan.preflight_command
+    assert plan.estimates["helix_resource_plan"] is None
+    with pytest.raises(ModelCompatibilityError, match="No executable native Sytra adapter"):
+        build_backend_plan(model, backend="sytra_moe", vram_limit_mb=2048, ram_limit_mb=2048)
+
+
+def test_qwen4_generic_index_keeps_complete_checkpoint_servable(tmp_path, monkeypatch):
+    model = _write_safetensors_model(
+        tmp_path / "qwen4",
+        config={
+            "model_type": "qwen4_moe",
+            "architectures": ["Qwen4MoeForConditionalGeneration"],
+            "text_config": {
+                "model_type": "qwen4_moe_text",
+                "num_hidden_layers": 40,
+                "hidden_size": 2048,
+                "moe_intermediate_size": 512,
+                "num_experts": 256,
+                "num_experts_per_tok": 8,
+                "num_attention_heads": 16,
+                "num_key_value_heads": 2,
+                "head_dim": 256,
+            },
+        },
+    )
+    _write_runtime_manifest(model, "sytra-generic-moe", "qwen4_moe")
+    monkeypatch.setenv("SYTRA_VLLM_COMMAND", "fake-vllm")
+    plan = build_backend_plan(model, vram_limit_mb=4096, ram_limit_mb=4096)
+    assert plan.compatible and plan.backend == "vllm"
+    assert plan.artifact.n_expert == 256
+    assert plan.kv_cache.estimated_bytes
+    assert plan.estimates["helix_resource_plan"] is None
+
+
+def test_indexed_native_mixtral_routes_to_sytra(tmp_path, monkeypatch):
+    model = _write_safetensors_model(
+        tmp_path / "mixtral",
+        config={
+            "model_type": "mixtral",
+            "architectures": ["MixtralForCausalLM"],
+            "num_hidden_layers": 4,
+            "hidden_size": 8,
+            "intermediate_size": 4,
+            "num_local_experts": 8,
+            "num_experts_per_tok": 2,
+            "num_attention_heads": 2,
+            "num_key_value_heads": 2,
+        },
+        payload_padding_mb=2,
+    )
+    (model / "tokenizer.json").write_text("{}", encoding="utf-8")
+    _write_runtime_manifest(model, "sytra-mixtral", "mixtral")
+    monkeypatch.setenv("SYTRA_ENGINE_COMMAND", "fake-sytra-engine")
 
     plan = build_backend_plan(
         model,
@@ -276,9 +418,9 @@ def test_kimi_k3_indexed_checkpoint_routes_to_native_sytra(tmp_path, monkeypatch
 
     assert plan.compatible
     assert plan.backend == "sytra_moe"
-    assert plan.artifact.adapter_id == "sytra-kimi-k3"
+    assert plan.artifact.adapter_id == "sytra-mixtral"
     assert plan.weight_placement.strategy == "router-aware-vram-ram-nvme"
-    assert plan.kv_cache.formulation == "MLA compressed latent"
+    assert plan.kv_cache.formulation == "standard K+V heads"
     assert plan.kv_cache.persistent
     assert plan.command[:2] == ["fake-sytra-engine", "serve"]
     assert plan.preflight_command[:2] == ["fake-sytra-engine", "doctor"]
@@ -467,21 +609,20 @@ def test_helix_titan_700b_hardware_requirements_and_resource_plan():
 
 def test_sytra_moe_rejects_unsustainable_storage_target_tps(tmp_path, monkeypatch):
     model = _write_safetensors_model(
-        tmp_path / "deepseek",
+        tmp_path / "mixtral",
         config={
-            "model_type": "deepseek_v3",
-            "architectures": ["DeepseekV3ForCausalLM"],
+            "model_type": "mixtral",
+            "architectures": ["MixtralForCausalLM"],
             "num_hidden_layers": 4,
             "hidden_size": 32,
-            "moe_intermediate_size": 16,
-            "n_routed_experts": 8,
+            "intermediate_size": 16,
+            "num_local_experts": 8,
             "num_experts_per_tok": 2,
-            "kv_lora_rank": 8,
         },
         payload_padding_mb=8,
     )
     (model / "tokenizer.json").write_text("{}", encoding="utf-8")
-    _write_runtime_manifest(model, "sytra-deepseek-v3", "deepseek_v3")
+    _write_runtime_manifest(model, "sytra-mixtral", "mixtral")
     monkeypatch.setenv("SYTRA_ENGINE_COMMAND", "fake-sytra-engine")
 
     plan = build_backend_plan(

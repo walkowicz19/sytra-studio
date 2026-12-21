@@ -229,7 +229,7 @@ export interface ChatTargetsReport {
 }
 
 export type AgentAvatarKind = 'pochi' | 'kitsune' | 'mochi' | 'owl' | 'custom'
-export type AgentComputerMode = 'sandbox' | 'pc_ask' | 'pc_auto'
+export type AgentComputerMode = 'sandbox' | 'dedicated' | 'pc_ask' | 'pc_auto'
 
 export interface AgentProfile {
   id: string
@@ -260,17 +260,9 @@ export interface MemoryEntry {
   created_at: number
 }
 
-export type VoiceEngineMode = 'browser' | 'kokoro'
-
-export interface VoiceOption {
-  id: string
-  label: string
-  lang: string
-}
-
 export interface VoiceRuntimeStatus {
   env_ready: boolean
-  kokoro_model_ready: boolean
+  whisper_model_ready: boolean
   server_running: boolean
   installing: boolean
   stage: 'idle' | 'installing_env' | 'downloading_model' | 'starting' | 'installed' | 'ready' | 'error' | string
@@ -278,16 +270,29 @@ export interface VoiceRuntimeStatus {
   error?: string | null
   active_port?: number | null
   model_dir: string
-  voices: VoiceOption[]
+  model: string
 }
 
-export interface VoiceAudioResponse {
-  audio_base64: string
-  mime: string
+export interface AgentRunResult {
+  run_id: string
+  status: string
+  started_at: number
+  finished_at?: number
+  summary?: string
+  error?: string | null
+}
+
+export interface AgentRuntimeStatus {
+  available: boolean
+  enabled: boolean
+  startup_supported?: boolean
+  startup_enabled?: boolean
+  jobs: Record<string, AgentRunResult & { history?: AgentRunResult[] }>
 }
 
 export interface VoiceTranscriptResponse {
   text: string
   language: string
   duration_sec: number
+  language_probability?: number
 }

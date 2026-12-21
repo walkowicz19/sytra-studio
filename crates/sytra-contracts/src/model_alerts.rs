@@ -163,11 +163,17 @@ pub fn alerts_for(
         alerts.push(ModelAlert {
             level: "warning".into(),
             code: "moe_hybrid".into(),
-            message: format!(
-                "MoE: total parameters {:.1}B, active per token {:.1}B. Keep attention/KV/active experts on GPU; mmap cold experts. Do not load every expert into VRAM.",
-                entry.param_count as f64 / 1e9,
-                entry.moe_active_params.unwrap_or(entry.param_count) as f64 / 1e9
-            ),
+            message: match entry.moe_active_params {
+                Some(active) => format!(
+                    "MoE: total parameters {:.1}B, active per token {:.1}B. Expert placement depends on the selected runtime.",
+                    entry.param_count as f64 / 1e9,
+                    active as f64 / 1e9
+                ),
+                None => format!(
+                    "MoE: total parameters {:.1}B. Active parameter count depends on the architecture and routing configuration.",
+                    entry.param_count as f64 / 1e9
+                ),
+            },
             blocks_download: false,
         });
     }

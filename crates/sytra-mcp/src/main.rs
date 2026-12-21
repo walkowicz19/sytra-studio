@@ -866,6 +866,9 @@ impl Server {
             "list_chat_skills" => self.tool_list_chat_skills(),
             "list_chat_agents" => self.tool_list_chat_agents(),
             "get_voice_status" => self.tool_get_voice_status(),
+            "agent_runtime_status" => sytra_host::agent_runtime::dispatch(&self.workspace, "status", &json!({})),
+            "run_agent_routine" => sytra_host::agent_runtime::dispatch(&self.workspace, "run", args),
+            "cancel_agent_routine" => sytra_host::agent_runtime::dispatch(&self.workspace, "cancel", args),
             other => Err(format!("unknown tool: {other}")),
         }
     }

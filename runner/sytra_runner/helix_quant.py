@@ -256,3 +256,4 @@ def load_quantized_linear_from_sources(
         scb = _read_tensor(sources, scb_key)
         return FrozenInt8Linear.from_bnb(qweight, scb, bias=_resolve_bias(), chunk_rows=max(chunk_rows, 64))
     return None
+

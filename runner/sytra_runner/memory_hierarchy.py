@@ -58,6 +58,11 @@ def estimate_kv_cache(
 ) -> KVCachePlan:
     if context_tokens <= 0:
         raise ValueError("context_tokens must be positive")
+    for key in ("text_config", "language_config", "llm_config"):
+        nested = config.get(key)
+        if isinstance(nested, dict):
+            config = {**config, **nested}
+            break
     normalized = dtype.lower()
     bytes_per_element = {
         "q4_0": 0.5,

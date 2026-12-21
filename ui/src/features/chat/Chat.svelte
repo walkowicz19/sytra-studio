@@ -34,11 +34,11 @@
     flushStreamingSpeechText,
     interruptSpeech,
     pushStreamingSpeechText,
-    refreshKokoroStatus,
+    refreshWhisperStatus,
     resetStreamingSpeechTracker,
     saveVoicePrefs,
     speakFullText,
-    startKokoroSetup,
+    startWhisperSetup,
     startLiveVoiceChat,
     stopLiveVoiceChat,
     stopMicCapture,
@@ -49,7 +49,7 @@
   import { hwStore, setTab } from '../../store.svelte'
   import { t } from '../../i18n.svelte'
   import { api, type ChatSkill } from '../../api'
-  import type { AgentProfile, ChatTargetsReport, MemoryEntry } from '../../types'
+  import type { AgentProfile, AgentRuntimeStatus, ChatTargetsReport, MemoryEntry } from '../../types'
 
   let prompt = $state('')
   let busy = $state(false)
@@ -90,6 +90,10 @@
   let isToolRunning = $state(false)
   let routineTimer: ReturnType<typeof setInterval> | null = null
   let routineInFlight = false
+  let agentRuntimeStatus = $state<AgentRuntimeStatus | null>(null)
+  let runtimeFallback = false
+  let runtimeTimer: ReturnType<typeof setInterval> | null = null
+  let computerFrame = $state<{ agentId: string; url: string; width: number; height: number; captureMs: number; actionMs?: number } | null>(null)
   let chatDestroyed = false
   let lastProactiveAt = 0
   let pickerRef: { refreshTargets: () => Promise<ChatTargetsReport | null> } | undefined = $state(undefined)
@@ -377,22 +381,64 @@
       prompt = clean
       if (!busy) {
         void send()
+      } else {
+        steering = clean
+        stopCurrentTurn()
       }
       return
     }
     prompt = prompt.trim() ? `${prompt.trim()} ${clean}` : clean
   }
 
-  function toggleVoiceEngine(mode: 'browser' | 'kokoro') {
-    voicePrefs.engine = mode
-    saveVoicePrefs()
-    if (mode === 'kokoro') {
-      void refreshKokoroStatus().then(st => {
-        if (st && !st.kokoro_model_ready && !st.installing) {
-          notice = t('chat.kokoroFallback')
-        }
-      })
+  function stopCurrentTurn() {
+    const active = controller !== null
+    controller?.abort()
+    interruptSpeech()
+    if (active && current?.agentId) void api.agentRuntime('cancel', { agent_id: current.agentId }).catch(() => {})
+  }
+
+  async function refreshAgentRuntime() {
+    try {
+      const status = await api.agentRuntime('status')
+      agentRuntimeStatus = status || null
+      runtimeFallback = !status?.available
+    } catch (error) {
+      runtimeFallback = false
+      notice = String(error)
     }
+  }
+
+  async function toggleAgentRuntime(enabled: boolean) {
+    try { agentRuntimeStatus = await api.agentRuntime('enable', { enabled }) }
+    catch (error) { notice = String(error) }
+  }
+  async function toggleRuntimeStartup(enabled: boolean) {
+    try { agentRuntimeStatus = await api.agentRuntime('startup', { enabled }) }
+    catch (error) { notice = String(error) }
+  }
+
+  async function observeAgentComputer(agentId: string) {
+    try {
+      const result = await api.executeAgentTool(agentId, 'computer_observe', {})
+      takeComputerFrame(agentId, result)
+    } catch (error) { notice = String(error) }
+  }
+
+  async function stopAgentComputer(agentId: string) {
+    try {
+      await api.agentRuntime('computer_stop', { agent_id: agentId })
+      if (computerFrame?.agentId === agentId) computerFrame = null
+      await refreshAgentRuntime()
+    } catch (error) { notice = String(error) }
+  }
+
+  function takeComputerFrame(agentId: string, result: Record<string, unknown>): string | undefined {
+    const image = result.image_url
+    if (typeof image !== 'string' || !/^data:image\/(jpeg|png);base64,/.test(image)) return
+    computerFrame = { agentId, url: image, width: Number(result.width), height: Number(result.height),
+      captureMs: Number(result.capture_ms), actionMs: result.action_ms === undefined ? undefined : Number(result.action_ms) }
+    delete result.image_url
+    return image
   }
 
   function toggleProactiveWatch() {
@@ -428,6 +474,20 @@
   }
 
   async function runAgentRoutine(agent: AgentProfile) {
+    if (agentRuntimeStatus?.available) {
+      try { agentRuntimeStatus = await api.agentRuntime('run', { agent_id: agent.id }) }
+      catch (error) { notice = String(error) }
+      return
+    }
+    if (!runtimeFallback) {
+      await refreshAgentRuntime()
+      if (agentRuntimeStatus?.available) {
+        try { agentRuntimeStatus = await api.agentRuntime('run', { agent_id: agent.id }) }
+        catch (error) { notice = String(error) }
+        return
+      }
+      if (!runtimeFallback) return
+    }
     if (busy || routineInFlight || chatDestroyed) return
     const promptText = agent.routine_prompt.trim()
     if (!promptText) return
@@ -454,11 +514,13 @@
     void refreshServerTelemetry()
     void refreshAgents()
     void refreshMemories()
-    void refreshKokoroStatus()
+    void refreshWhisperStatus()
+    void refreshAgentRuntime()
+    runtimeTimer = setInterval(() => void refreshAgentRuntime(), 5000)
     routineTimer = setInterval(() => {
       if (busy || routineInFlight) return
       const nowSec = Math.floor(Date.now() / 1000)
-      for (const ag of agents) {
+      for (const ag of runtimeFallback ? agents : []) {
         if (!ag.routine_enabled || !ag.routine_prompt.trim()) continue
         const due = !ag.last_routine_at || (nowSec - ag.last_routine_at) >= ag.routine_interval_mins * 60
         if (due) {
@@ -482,6 +544,7 @@
     stopMicCapture(false)
     interruptSpeech()
     if (routineTimer) clearInterval(routineTimer)
+    if (runtimeTimer) clearInterval(runtimeTimer)
   })
 
   function updateSkillQuery() {
@@ -796,6 +859,22 @@
     try {
       const skillsOn = session.skillsEnabled ?? true
       const agent = proactiveOpts?.agentOverride ?? agents.find(a => a.id === session.agentId) ?? null
+      const directComputer = !resume && !proactiveOpts && !hasPendingMedia && agent
+        && agent.computer_mode !== 'sandbox' && session.mcpPermission !== 'off'
+        && /^(?:scroll (?:up|down)|rol(?:ar|e) para (?:cima|baixo)|(?:click|clique)\s+\d+\s*[, ]\s*\d+|(?:press|pressione)\s+[a-z0-9+]+|(?:type|digite)\s+.+)$/i.test(text)
+      if (directComputer && agent) {
+        const approved = agent.computer_mode !== 'pc_ask' || await approveTool('host-pc', 'computer_quick', { text }, false, abort.signal)
+        if (!approved || abort.signal.aborted) {
+          session.messages[index].content = t('chat.deny')
+          return
+        }
+        const result = await api.executeAgentTool(agent.id, 'computer_quick', { text })
+        takeComputerFrame(agent.id, result)
+        if (result.handled) {
+          session.messages[index].content = t('chat.computerActionDone', { n: Number(result.executed ?? 0), ms: Number(result.action_ms ?? 0).toFixed(0) })
+          return
+        }
+      }
       const activeSkills = skillsOn
         ? [...new Set([...(session.skillIds ?? []), ...(agent?.skill_ids ?? [])])].slice(0, 8)
         : []
@@ -821,7 +900,7 @@
         const targets = latestTargets ?? (await pickerRef?.refreshTargets() ?? null)
         const routed = routeBestModel({
           prompt: text,
-          hasImages: hasPendingMedia || session.messages.some(m => Boolean(m.attachments?.length)),
+          hasImages: hasPendingMedia || Boolean(agent && agent.computer_mode !== 'sandbox') || session.messages.some(m => Boolean(m.attachments?.length)),
           agentRole: agent?.role,
           agentPrompt: agent?.system_prompt,
           targets,
@@ -863,6 +942,8 @@
       )
       const wantsWorkspaceTools = Boolean(agent) && Boolean(
         proactiveOpts
+        || agent?.computer_mode === 'dedicated'
+        || /\b(open|click|type|scroll|screen|abrir|abra|clique|clicar|digite|rolar|tela|navegador|browser)\b/i.test(text)
         || /\b(file|dir|folder|workspace|pc|computer|desktop|command|cmd|shell|script|log|code|repo|read|write|list|arquiv|past|computador|coman|ler|escrev|list)\b/i.test(text),
       )
 
@@ -1023,7 +1104,7 @@
           },
         )
 
-        if (agent.computer_mode !== 'sandbox') {
+        if (agent.computer_mode === 'pc_ask' || agent.computer_mode === 'pc_auto') {
           exposedTools.push(
             {
               exposedName: 'pc_list_dir',
@@ -1066,6 +1147,17 @@
         }
       }
 
+      if (agent && agent.computer_mode !== 'sandbox' && perm !== 'off') {
+        const server = agent.computer_mode === 'dedicated' ? 'agent-computer' : 'host-pc'
+        exposedTools.push({
+          exposedName: 'computer_observe',
+          item: { server, tool: { name: 'computer_observe', description: 'Observe a fresh screenshot of the assigned computer. Coordinates are screenshot pixels; use the returned frame_id for actions.', inputSchema: { type: 'object', properties: {} } } },
+        }, {
+          exposedName: 'computer_act',
+          item: { server, tool: { name: 'computer_act', description: 'Run a batch of up to eight related actions, then receive a fresh screenshot. Actions: click/double_click with x,y; scroll with x,y,amount (-12 to 12, negative down); type with text; key with key (ctrl+l, enter); wait with ms (0–500). Observe first.', inputSchema: { type: 'object', properties: { frame_id: { type: 'string' }, actions: { type: 'array', items: { type: 'object' } } }, required: ['frame_id', 'actions'] } } },
+        })
+      }
+
       if (foundMcp.tools.length) {
         considered = foundMcp.tools
         considered.forEach((item, i) => {
@@ -1102,7 +1194,8 @@
       let prevCallSig = ''
       let duplicateRounds = 0
 
-      for (let round = 0; round < 6; round++) {
+      const maxRounds = agent && agent.computer_mode !== 'sandbox' ? 16 : 6
+      for (let round = 0; round < maxRounds; round++) {
         const chatUrl = `${endpointBase}/v1/chat/completions`
         const buildPayload = (withNativeTools: boolean) => ({
           model,
@@ -1220,7 +1313,7 @@
         }
 
         if (!calls.length) break
-        if (round === 5) throw new Error(t('chat.toolLimit'))
+        if (round === maxRounds - 1) throw new Error(t('chat.toolLimit'))
 
         const callSig = calls.map(c => `${c.function.name}:${c.function.arguments}`).join('|')
         if (callSig === prevCallSig) {
@@ -1241,6 +1334,7 @@
         }
 
         isToolRunning = true
+        let latestScreen: string | undefined
         for (const call of calls) {
           const entry = exposedTools.find(e => e.exposedName === call.function.name || e.item.tool.name === call.function.name)
           if (!entry) throw new Error(t('chat.unknownTool'))
@@ -1250,7 +1344,7 @@
           let approved = false
           if (item.server === 'web') {
             approved = Boolean(session.webSearch)
-          } else if (item.server === 'memory' || item.server === 'agent-ws') {
+          } else if (item.server === 'memory' || item.server === 'agent-ws' || item.server === 'agent-computer') {
             approved = true
           } else if (item.server === 'host-pc') {
             approved = agent?.computer_mode === 'pc_auto'
@@ -1301,7 +1395,7 @@
                 session.skillIds = [...(session.skillIds ?? []), created.id]
               }
               result = { installed: created }
-            } else if ((item.server === 'agent-ws' || item.server === 'host-pc') && agent) {
+            } else if ((item.server === 'agent-ws' || item.server === 'host-pc' || item.server === 'agent-computer') && agent) {
               if (item.server === 'agent-ws' && item.tool.name === 'workspace_write' && typeof parsed.value.path === 'string') {
                 const filePath = String(parsed.value.path)
                 try {
@@ -1312,6 +1406,9 @@
                 }
               }
               result = await api.executeAgentTool(agent.id, item.tool.name, parsed.value)
+              if (item.tool.name.startsWith('computer_') && result && typeof result === 'object') {
+                latestScreen = takeComputerFrame(agent.id, result as Record<string, unknown>) ?? latestScreen
+              }
             } else {
               const requestId = crypto.randomUUID()
               const cancel = () => { void mcpRequest('cancel', { request_id: requestId }).catch(() => {}) }
@@ -1341,6 +1438,15 @@
             messages.push({ role: 'tool', tool_call_id: call.id, content: resultJson })
           }
         }
+        if (latestScreen) {
+          // Keep one fresh image in the planner context, never base64 in transcripts.
+          for (const message of messages) {
+            if (Array.isArray(message.content) && message.content[0]?.text === 'Latest computer frame') {
+              message.content = '[Earlier computer frame superseded]'
+            }
+          }
+          messages.push({ role: 'user', content: [{ type: 'text', text: 'Latest computer frame' }, { type: 'image_url', image_url: { url: latestScreen } }] })
+        }
         isToolRunning = false
       }
     } catch (error) {
@@ -1352,7 +1458,7 @@
       if (msg && !msg.content && !msg.reasoning && !msg.toolEvents?.length && !msg.skillsUsed?.length) {
         session.messages.splice(index, 1)
       } else if (msg?.content) {
-        flushStreamingSpeechText()
+        if (!abort.signal.aborted) flushStreamingSpeechText()
         if (proactiveOpts) {
           await api.saveAgentMemory({
             agentId: (proactiveOpts.agentOverride?.id ?? session.agentId) || 'default',
@@ -1576,6 +1682,12 @@
       {skills}
       {memories}
       {contextPct}
+      runtimeStatus={agentRuntimeStatus}
+      frame={computerFrame?.agentId === current?.agentId ? computerFrame : null}
+      onToggleRuntime={toggleAgentRuntime}
+      onToggleStartup={toggleRuntimeStartup}
+      onObserveComputer={observeAgentComputer}
+      onStopComputer={stopAgentComputer}
       onClose={() => { showAgentStudio = false }}
       onSelectAgent={selectAgent}
       onAgentsChanged={refreshAgents}
@@ -1802,63 +1914,21 @@
 
       <form class="composer" onsubmit={(event) => { event.preventDefault(); void send() }}>
         {#if showVoicePanel || voiceRuntime.liveMode}
-          <section id="voice-kokoro-panel" class="voice-panel" aria-label={t('chat.voiceControls')}>
+          <section id="voice-whisper-panel" class="voice-panel" aria-label={t('chat.voiceControls')}>
             <div class="voice-row">
-              <span class="voice-title"><i class="bi bi-soundwave" aria-hidden="true"></i> TTS</span>
-              <div class="seg-mini">
-                <button
-                  type="button"
-                  id="btn-engine-browser"
-                  class:active={voicePrefs.engine === 'browser'}
-                  onclick={() => toggleVoiceEngine('browser')}
-                >{t('chat.browser')}</button>
-                <button
-                  type="button"
-                  id="btn-engine-kokoro"
-                  class:active={voicePrefs.engine === 'kokoro'}
-                  onclick={() => toggleVoiceEngine('kokoro')}
-                >Kokoro 82M</button>
-              </div>
-
-              {#if voiceRuntime.kokoroStatus?.kokoro_model_ready}
-                <span class="voice-badge ok" data-testid="kokoro-ready-badge">
-                  <i class="bi bi-check-circle-fill" aria-hidden="true"></i> {t('chat.kokoroReady')}
+              <span class="voice-title"><i class="bi bi-soundwave" aria-hidden="true"></i> {t('chat.whisperLive')}</span>
+              {#if voiceRuntime.whisperStatus?.whisper_model_ready}
+                <span class="voice-badge ok" data-testid="whisper-ready-badge">
+                  <i class="bi bi-check-circle-fill" aria-hidden="true"></i> {t('chat.whisperReady')}
                 </span>
               {:else}
-                <button
-                  type="button"
-                  id="btn-setup-kokoro"
-                  class="btn btn-secondary btn-sm"
-                  title={t('chat.kokoroDownloadHint')}
-                  disabled={Boolean(voiceRuntime.kokoroStatus?.installing)}
-                  onclick={() => void startKokoroSetup()}
-                >
-                  {#if voiceRuntime.kokoroStatus?.installing}
-                    {voiceRuntime.kokoroStatus.stage === 'downloading_model'
-                      ? t('chat.downloading')
-                      : voiceRuntime.kokoroStatus.stage === 'starting'
-                        ? t('chat.starting')
-                        : t('chat.installing')}
-                  {:else}
-                    {t('chat.setupKokoro')}
-                  {/if}
+                <button type="button" id="btn-setup-whisper" class="btn btn-secondary btn-sm"
+                  title={t('chat.whisperDownloadHint')}
+                  disabled={Boolean(voiceRuntime.whisperStatus?.installing)}
+                  onclick={() => void startWhisperSetup()}>
+                  {voiceRuntime.whisperStatus?.installing ? t('chat.installing') : t('chat.setupWhisper')}
                 </button>
               {/if}
-
-              <select id="select-kokoro-voice" class="input voice-select" aria-label={t('chat.kokoroVoice')} bind:value={voicePrefs.voiceId} onchange={saveVoicePrefs}>
-                {#each voiceRuntime.kokoroStatus?.voices ?? [
-                  { id: 'auto', label: 'Auto (EN / PT-BR)' },
-                  { id: 'af_heart', label: 'Kokoro Heart (US F)' },
-                  { id: 'af_bella', label: 'Kokoro Bella (US F)' },
-                  { id: 'am_adam', label: 'Kokoro Adam (US M)' },
-                  { id: 'bf_emma', label: 'Kokoro Emma (UK F)' },
-                  { id: 'pf_dora', label: 'Kokoro Dora (PT-BR F)' },
-                  { id: 'pm_alex', label: 'Kokoro Alex (PT-BR M)' },
-                ] as v (v.id)}
-                  <option value={v.id}>{v.label}</option>
-                {/each}
-              </select>
-
               <label class="voice-field" title={t('chat.speechSpeed')}>
                 <span>{voicePrefs.speed.toFixed(1)}x</span>
                 <input type="range" min="0.75" max="1.35" step="0.05" bind:value={voicePrefs.speed} onchange={saveVoicePrefs} />
@@ -1894,7 +1964,7 @@
               <span class="live-dot" class:pulsing={voiceRuntime.micState === 'listening' || voiceRuntime.micState === 'recording' || voiceRuntime.speaking}></span>
               <span class="voice-ribbon-label">
                 {#if voiceRuntime.speaking}
-                  {t('chat.speakingEngine', { engine: voicePrefs.engine === 'kokoro' ? 'Kokoro 82M' : t('chat.browser') })}
+                  {t('chat.speakingEngine', { engine: t('chat.systemVoice') })}
                 {:else if voiceRuntime.micState === 'transcribing'}
                   {t('chat.transcribing')}
                 {:else if voiceRuntime.micState === 'listening' || voiceRuntime.micState === 'recording'}
@@ -2041,7 +2111,7 @@
                 title={t('chat.liveHint')}
                 onclick={() => {
                   if (voiceRuntime.liveMode) stopLiveVoiceChat()
-                  else startLiveVoiceChat(handleVoiceTranscript)
+                  else startLiveVoiceChat(handleVoiceTranscript, stopCurrentTurn)
                 }}
               >
                 <i class={`bi ${voiceRuntime.liveMode ? 'bi-broadcast' : 'bi-soundwave'}`} aria-hidden="true"></i>
@@ -2057,18 +2127,18 @@
                 class:active={showVoicePanel}
                 aria-pressed={showVoicePanel}
                 aria-label={t('chat.voiceSettingsA11y')}
-                title={voicePrefs.engine === 'kokoro' ? t('chat.kokoroSettings') : t('chat.voiceSettings')}
+                title={t('chat.voiceSettings')}
                 onclick={() => { showVoicePanel = !showVoicePanel }}
               >
                 <i class="bi bi-sliders2" aria-hidden="true"></i>
-                {#if voicePrefs.engine === 'kokoro'}
-                  <span class="kokoro-dot" aria-hidden="true"></span>
+                {#if voiceRuntime.whisperStatus?.whisper_model_ready}
+                  <span class="voice-ready-dot" aria-hidden="true"></span>
                 {/if}
               </button>
 
               {#if busy}
-                <button type="button" class="composer-action-btn secondary" onclick={() => controller?.abort()}><span>{t('chat.stop')}</span></button>
-                <button type="button" class="composer-action-btn primary" disabled={!prompt.trim()} onclick={() => { steering = prompt.trim(); prompt = ''; controller?.abort() }}><span>{t('chat.steer')}</span></button>
+                <button type="button" class="composer-action-btn secondary" onclick={stopCurrentTurn}><span>{t('chat.stop')}</span></button>
+                <button type="button" class="composer-action-btn primary" disabled={!prompt.trim()} onclick={() => { steering = prompt.trim(); prompt = ''; stopCurrentTurn() }}><span>{t('chat.steer')}</span></button>
               {:else}
                 {#if current.messages.at(-1)?.role === 'user'}
                   <button type="button" class="composer-action-btn secondary" onclick={() => void send(true)}><span>{t('chat.continue')}</span></button>
@@ -2145,21 +2215,6 @@
   }
   .voice-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .voice-title { font-weight: 600; color: var(--color-ink); display: inline-flex; align-items: center; gap: 4px; }
-  .seg-mini { display: inline-flex; border: 1px solid var(--color-border); border-radius: 999px; overflow: hidden; }
-  .seg-mini button {
-    border: 0;
-    background: var(--color-surface);
-    color: var(--color-ink-subtle);
-    font-size: 11px;
-    height: 24px;
-    padding: 0 9px;
-    cursor: pointer;
-  }
-  .seg-mini button.active {
-    background: var(--color-brand-light);
-    color: var(--chat-accent, var(--color-brand));
-    font-weight: 600;
-  }
   .voice-badge.ok {
     display: inline-flex;
     align-items: center;
@@ -2709,7 +2764,7 @@
     background: var(--color-success-bg);
     color: var(--color-success);
   }
-  .kokoro-dot {
+  .voice-ready-dot {
     position: absolute;
     top: 3px;
     right: 3px;

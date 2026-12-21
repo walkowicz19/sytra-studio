@@ -125,6 +125,9 @@ fn handshake_lists_tools_and_answers_calls() {
         "list_chat_skills",
         "list_chat_agents",
         "get_voice_status",
+        "agent_runtime_status",
+        "run_agent_routine",
+        "cancel_agent_routine",
     ];
     assert_eq!(names, FROZEN_TOOLS, "MCP tool names/order must stay stable");
     let required_by_name: std::collections::BTreeMap<&str, Vec<&str>> = listed
@@ -154,6 +157,8 @@ fn handshake_lists_tools_and_answers_calls() {
     assert_eq!(required_by_name["start_server"], vec!["model_path"]);
     assert_eq!(required_by_name["convert_model"], vec!["model"]);
     assert_eq!(required_by_name["export_model"], vec!["model"]);
+    assert_eq!(required_by_name["run_agent_routine"], vec!["agent_id"]);
+    assert_eq!(required_by_name["cancel_agent_routine"], vec!["agent_id"]);
 
     // 3. get_status returns hardware info
     let status = client.call_tool("get_status", json!({}));

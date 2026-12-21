@@ -36,3 +36,4 @@ runner/.pytest_cache/
 /.uv-cache/
 /npm/runner/
 /npm/scripts/
+/cloud-agent/

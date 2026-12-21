@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from . import telemetry
+from .gguf_meta import gguf_auxiliary_kind
 from .subprocess_utils import silent_subprocess_kwargs
 from .xet_safety import apply_xet_safety
 
@@ -46,10 +47,20 @@ _MODEL_SUFFIXES = (".safetensors", ".bin", ".pt", ".pth")
 _QUANT_ORDER = (
     "Q4_K_M",
     "UD-Q4_K_M",
+    "UD-Q4_K_XL",
+    "UD-IQ4_XS",
+    "IQ4_XS",
+    "Q4_K",
     "Q4_K_S",
     "Q4_0",
+    "UD-Q5_K_M",
     "Q5_K_M",
     "Q5_K_S",
+    "UD-Q3_K_XL",
+    "UD-IQ1_M",
+    "IQ1_M",
+    "NVFP4",
+    "PTQ1_0",
     "Q6_K",
     "Q8_0",
     "BF16",
@@ -355,8 +366,8 @@ class FastHFDownloader:
     @staticmethod
     def _quant_key(name: str) -> str:
         upper = name.upper()
-        for quant in _QUANT_ORDER:
-            if quant in upper:
+        for quant in sorted(_QUANT_ORDER, key=len, reverse=True):
+            if re.search(r"(?<![A-Z0-9])" + re.escape(quant) + r"(?![A-Z0-9_])", upper):
                 return quant
         return "OTHER"
 
@@ -372,30 +383,35 @@ class FastHFDownloader:
         names = sorted({name for name in filenames if name and not name.startswith((".", "git"))})
         metadata = [name for name in names if cls._is_metadata(name)]
         ggufs = [name for name in names if name.lower().endswith(".gguf")]
-        auxiliary_ggufs = [
-            name
-            for name in ggufs
-            if "mmproj" in Path(name).name.lower() or "projector" in Path(name).name.lower()
-        ]
-        model_ggufs = [name for name in ggufs if name not in auxiliary_ggufs]
+        auxiliary_ggufs = [name for name in ggufs if gguf_auxiliary_kind(name) == "projector"]
+        model_ggufs = [name for name in ggufs if gguf_auxiliary_kind(name) is None]
         tensor_weights = [name for name in names if name.lower().endswith(_MODEL_SUFFIXES)]
 
         selected_weights: list[str]
         if purpose == "inference" and model_ggufs:
-            groups: dict[str, list[str]] = {}
+            groups: dict[str, dict[str, list[str]]] = {}
             for name in model_ggufs:
-                groups.setdefault(cls._quant_key(name), []).append(name)
+                stem = re.sub(r"-\d{5}-of-\d{5}\.gguf$", ".gguf", name, flags=re.IGNORECASE)
+                groups.setdefault(cls._quant_key(name), {}).setdefault(stem, []).append(name)
             requested = (quant or "auto").strip().upper()
             chosen = None
             if requested != "AUTO":
-                chosen = next((key for key in groups if requested in key), None)
+                aliases = {"FP16": ("FP16", "BF16", "F16"), "Q4_K_M": ("Q4_K_M", "UD-Q4_K_M")}
+                chosen = next((key for key in aliases.get(requested, (requested, "UD-" + requested)) if key in groups), None)
                 if chosen is None:
                     available = ", ".join(groups)
                     raise ValueError(f"Quantization {quant!r} is unavailable; found: {available}")
             else:
                 chosen = next((key for key in _QUANT_ORDER if key in groups), None)
                 chosen = chosen or next(iter(groups))
-            selected_weights = groups[chosen] + auxiliary_ggufs
+            selected_weights = next(iter(groups[chosen].values())).copy()
+            if auxiliary_ggufs:
+                projector = next(
+                    (name for key in (chosen, "BF16", "F16", "FP16", "Q8_0")
+                     for name in auxiliary_ggufs if cls._quant_key(name) == key),
+                    auxiliary_ggufs[0],
+                )
+                selected_weights.append(projector)
         elif tensor_weights:
             # A quality-preserving snapshot needs every tensor shard. Never
             # guess that router top-k means only expert IDs 0..k are required.

@@ -124,3 +124,4 @@ def build_memmap_dataset(
         if staged.exists():
             shutil.rmtree(staged, ignore_errors=True)
     return MmapTokenDataset(target)
+

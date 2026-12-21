@@ -42,7 +42,7 @@ impl EnvKind {
             Self::Download => "download-env",
             Self::Merge => "merge-env",
             Self::Train => "train-env",
-            Self::Voice => "voice-env",
+            Self::Voice => "live-voice-env",
         }
     }
 
@@ -390,7 +390,7 @@ impl EnvProvisioner {
         Ok(())
     }
 
-    /// Provision isolated Kokoro-82M + Faster-Whisper local voice runtime using uv.
+    /// Provision the isolated multilingual Whisper recognition runtime.
     fn provision_voice_inner(&self) -> Result<()> {
         std::fs::create_dir_all(&self.base_dir)?;
         let env_dir = self.voice_env_dir();
@@ -402,15 +402,12 @@ impl EnvProvisioner {
             "install",
             "--python",
             &python,
-            "kokoro-onnx>=0.4.7",
-            "espeakng-loader>=0.2.4",
-            "soundfile>=0.12",
             "faster-whisper>=1.1",
             "huggingface-hub>=0.34",
         ])?;
         self.verify_imports(
             &self.voice_python_path(),
-            "import kokoro_onnx, espeakng_loader, faster_whisper, soundfile, huggingface_hub",
+            "import faster_whisper, numpy, huggingface_hub",
         )?;
         self.write_stamp(&env_dir, EnvKind::Voice, json!({}))?;
         Ok(())

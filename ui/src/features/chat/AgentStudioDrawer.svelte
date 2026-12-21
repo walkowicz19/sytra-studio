@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../../i18n.svelte'
   import { api, type ChatSkill } from '../../api'
-  import type { AgentAvatarKind, AgentComputerMode, AgentProfile, MemoryEntry } from '../../types'
+  import type { AgentAvatarKind, AgentComputerMode, AgentProfile, AgentRuntimeStatus, MemoryEntry } from '../../types'
   import AgentPet from './AgentPet.svelte'
   import { readImageFileAsDataUrl } from './chatCustomizer.svelte'
 
@@ -19,6 +19,12 @@
     onRunRoutineNow: (agent: AgentProfile) => void
     onCompactNow: () => void
     contextPct: number
+    runtimeStatus: AgentRuntimeStatus | null
+    frame: { url: string; width: number; height: number; captureMs: number; actionMs?: number } | null
+    onToggleRuntime: (enabled: boolean) => Promise<void>
+    onToggleStartup: (enabled: boolean) => Promise<void>
+    onObserveComputer: (agentId: string) => Promise<void>
+    onStopComputer: (agentId: string) => Promise<void>
   }
 
   let {
@@ -35,6 +41,12 @@
     onRunRoutineNow,
     onCompactNow,
     contextPct,
+    runtimeStatus,
+    frame,
+    onToggleRuntime,
+    onToggleStartup,
+    onObserveComputer,
+    onStopComputer,
   }: Props = $props()
 
   let tab = $state<'agents' | 'memory'>('agents')
@@ -218,6 +230,7 @@
   ]
   const MODES: Record<AgentComputerMode, string> = {
     sandbox: 'chat.localSandboxMode',
+    dedicated: 'chat.dedicatedComputer',
     pc_ask: 'chat.localAskMode',
     pc_auto: 'chat.localAutoMode',
   }
@@ -267,11 +280,12 @@
                 <AgentPet species={ag.avatar_kind} customUrl={ag.avatar_url} size={32} interactive={false} />
                 <div>
                   <strong>{ag.name}</strong>
-                  <small>{t(ag.computer_mode === 'sandbox' ? 'chat.sandboxMode' : ag.computer_mode === 'pc_ask' ? 'chat.askMode' : 'chat.autoMode')}{ag.routine_enabled ? ` · ⏰ ${ag.routine_interval_mins}m` : ''}</small>
+                  <small>{t(ag.computer_mode === 'dedicated' ? 'chat.dedicatedComputer' : ag.computer_mode === 'sandbox' ? 'chat.sandboxMode' : ag.computer_mode === 'pc_ask' ? 'chat.askMode' : 'chat.autoMode')}{ag.routine_enabled ? ` · ⏰ ${ag.routine_interval_mins}m` : ''}</small>
+                  {#if runtimeStatus?.jobs[ag.id]}<small>{t('chat.routineStatus')}: {runtimeStatus.jobs[ag.id].status}</small>{/if}
                 </div>
               </button>
               {#if ag.routine_enabled}
-                <button type="button" class="btn btn-ghost btn-sm" title={t('chat.runRoutine')} onclick={() => onRunRoutineNow(ag)}>▶</button>
+                <button type="button" class="btn btn-ghost btn-sm" title={t('chat.runRoutine')} aria-label={t('chat.runRoutine')} onclick={() => onRunRoutineNow(ag)}>▶</button>
               {/if}
               <button type="button" class="btn btn-ghost btn-sm" aria-label={t('chat.deleteAgent', { name: ag.name })} onclick={() => removeAgent(ag.id)}>×</button>
             </div>
@@ -320,6 +334,33 @@
             bind:value={editing.system_prompt}
           ></textarea>
 
+          <div class="runtime-controls">
+            <div>
+              <strong>{t('chat.backgroundRuntime')}</strong>
+              <small>{runtimeStatus?.available ? t(runtimeStatus.enabled ? 'chat.runtimeActive' : 'chat.runtimePaused') : t('chat.runtimeConnecting')}</small>
+            </div>
+            {#if runtimeStatus?.available}
+              <button type="button" class="btn btn-secondary btn-sm" onclick={() => void onToggleRuntime(!runtimeStatus!.enabled)}>
+                {t(runtimeStatus.enabled ? 'chat.pauseRoutines' : 'chat.resumeRoutines')}
+              </button>
+            {/if}
+          </div>
+          {#if runtimeStatus?.startup_supported}
+            <label class="routine-check">
+              <input type="checkbox" checked={Boolean(runtimeStatus.startup_enabled)} onchange={(e) => void onToggleStartup(e.currentTarget.checked)} />
+              <span>{t('chat.runtimeStartup')}</span>
+            </label>
+          {/if}
+          <div class="row-two settings-pair">
+            <label class="setting-card">
+              <span class="field-title">{t('chat.agentModelEndpoint')}</span>
+              <input class="input" placeholder="http://127.0.0.1:8080" value={editing.endpoint_url ?? ''} oninput={(e) => { editing.endpoint_url = e.currentTarget.value || null; editing.provider = editing.endpoint_url ? 'custom' : 'sytra' }} />
+            </label>
+            <label class="setting-card">
+              <span class="field-title">{t('chat.agentModelId')}</span>
+              <input class="input" placeholder={t('chat.autoModel')} value={editing.model_id ?? ''} oninput={(e) => { editing.model_id = e.currentTarget.value || null; editing.provider ??= 'sytra' }} />
+            </label>
+          </div>
           <div class="row-two settings-pair">
             <label class="setting-card" for="agent-computer-mode">
               <span class="field-title">{t('chat.computerEnvironment')}</span>
@@ -343,6 +384,42 @@
               {/if}
             </div>
           </div>
+          {#if editing.computer_mode === 'dedicated'}
+            <p class="computer-hint">{t('chat.dedicatedHint')}</p>
+          {/if}
+          {#if editing.id && editing.computer_mode !== 'sandbox' && activeAgentId === editing.id}
+            <div class="computer-panel">
+              <div class="runtime-controls">
+                <strong>{t('chat.computerEnvironment')}</strong>
+                <div class="computer-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick={() => void onObserveComputer(editing.id)}>{t('chat.observeComputer')}</button>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick={() => void onStopComputer(editing.id)}>{t('chat.stop')}</button>
+                </div>
+              </div>
+              {#if frame}
+                <img class="computer-preview" src={frame.url} alt={t('chat.computerFrame')} />
+                <small>{frame.width} × {frame.height} · {frame.captureMs} ms {t('chat.captureTime')}{frame.actionMs !== undefined ? ` · ${frame.actionMs} ms ${t('chat.actionTime')}` : ''}</small>
+              {/if}
+            </div>
+          {/if}
+          {#if editing.id && runtimeStatus?.jobs[editing.id]}
+            {@const job = runtimeStatus.jobs[editing.id]}
+            <div class="routine-result">
+              <div class="runtime-controls">
+                <strong>{t('chat.routineStatus')} · {job.status}</strong>
+                {#if job.finished_at}<small>{new Date(job.finished_at * 1000).toLocaleString()}</small>{/if}
+              </div>
+              {#if job.error}<p class="computer-hint">{job.error}</p>{/if}
+              {#if job.summary}<pre>{job.summary}</pre>{/if}
+              {#if job.history?.length}
+                <details><summary>{t('chat.routineHistory')}</summary>
+                  {#each [...job.history].reverse().slice(0, 5) as run (run.run_id)}
+                    <div class="routine-history"><small>{new Date(run.started_at * 1000).toLocaleString()} · {run.status}</small><pre>{run.summary || run.error || ''}</pre></div>
+                  {/each}
+                </details>
+              {/if}
+            </div>
+          {/if}
 
           {#if skills.length}
             <div class="skill-bind-box">
@@ -500,6 +577,14 @@
   .routine-check input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var(--color-brand); flex-shrink: 0; }
   .mins-input { width: 64px; height: 30px; padding: 2px 7px; text-align: center; }
   .routine-input { margin-top: 2px; }
+  .runtime-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .runtime-controls small { display:block; color:var(--color-ink-subtle); margin-top:3px; }
+  .computer-panel, .routine-result { padding:10px; border:1px solid var(--color-border); border-radius:var(--radius-1); min-width:0; }
+  .computer-actions { display:flex; gap:5px; flex-wrap:wrap; }
+  .computer-preview { display:block; width:100%; max-height:320px; object-fit:contain; background:#101010; margin:8px 0; border-radius:4px; }
+  .computer-hint { font-size:11px; color:var(--color-ink-subtle); overflow-wrap:anywhere; }
+  .routine-result pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:220px; overflow:auto; font:inherit; font-size:12px; }
+  .routine-history { border-top:1px solid var(--color-border); padding-top:6px; margin-top:6px; }
   .editor-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
   .memory-pane { display: flex; flex-direction: column; gap: 8px; }

@@ -683,50 +683,51 @@ test('chat customizer, auto-route without emojis, Lil Sytra compact pet, model d
 })
 
 
-test('Lil Sytra custom agents drawer, voice dictation, Kokoro-82M setup/live chat, and proactive auto-watch without prompting', async ({ page }) => {
+test('agent computer and background runtime, local Whisper dictation and live voice', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as Record<string, any>
     w.__mockAgents = []
     w.__mockMemories = []
-    w.__kokoroSetupDone = false
-    w.__kokoroSynthCalls = []
-
-    // Deterministic mock SpeechRecognition & Audio playback for headless E2E
-    class MockSpeechRecognition {
-      continuous = false
-      interimResults = false
-      lang = 'en-US'
-      onresult: ((ev: any) => void) | null = null
-      onerror: ((ev: any) => void) | null = null
-      onend: (() => void) | null = null
-      start() {
-        w.__activeMockRec = this
+    w.__whisperReady = false
+    w.__voiceRequests = []
+    w.__systemSpeech = []
+    w.__agentJobs = {}
+    const node = () => ({ connect() {}, disconnect() {} })
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {
+      getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }),
+    } })
+    w.AudioContext = class {
+      sampleRate = 16000
+      createMediaStreamSource() { return node() }
+      createScriptProcessor() {
+        w.__audioProcessor = { ...node(), onaudioprocess: null }
+        return w.__audioProcessor
       }
-      stop() {
-        this.onend?.()
-      }
-      abort() {
-        /* stopped */
-      }
-      __emit(transcript: string) {
-        this.onresult?.({
-          resultIndex: 0,
-          results: [{ isFinal: true, 0: { transcript } }],
-        })
+      createGain() { return { ...node(), gain: { value: 0 } } }
+      destination = node()
+      resume() { return Promise.resolve() }
+      close() { return Promise.resolve() }
+    }
+    w.__emitVoice = async (text: string, autoSend = false) => {
+      w.__voiceTranscript = text
+      const emit = (value: number) => w.__audioProcessor?.onaudioprocess?.({
+        inputBuffer: { getChannelData: () => new Float32Array(1024).fill(value) },
+      })
+      for (let i = 0; i < 18; i++) emit(0.13)
+      if (autoSend) {
+        await new Promise(resolve => setTimeout(resolve, 600))
+        emit(0)
       }
     }
-    w.SpeechRecognition = MockSpeechRecognition
-    w.webkitSpeechRecognition = MockSpeechRecognition
-    w.Audio = class MockAudio {
-      src = ''
-      onended: (() => void) | null = null
-      onerror: (() => void) | null = null
-      play() {
-        setTimeout(() => this.onended?.(), 30)
-        return Promise.resolve()
-      }
-      pause() { /* stopped */ }
-    }
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+      getVoices: () => [{ localService: true, default: true, lang: 'en-US' }],
+      speak: (message: any) => {
+        w.__systemSpeech.push(message.text)
+        setTimeout(() => message.onend?.(), 10)
+      },
+      cancel() {},
+    } })
+    w.SpeechSynthesisUtterance = class { constructor(public text: string) {} }
 
     w.__TAURI_INTERNALS__ = {
       transformCallback: () => 1,
@@ -780,45 +781,32 @@ test('Lil Sytra custom agents drawer, voice dictation, Kokoro-82M setup/live cha
             return []
           case 'list_chat_skills':
             return []
+          case 'agent_runtime': {
+            const payload = args.payload as any
+            if (args.operation === 'run') {
+              w.__agentJobs[payload.agent_id] = { run_id: 'fixture', status: 'completed', started_at: 1, finished_at: 2, summary: 'Background result' }
+            }
+            return { available: true, enabled: true, jobs: w.__agentJobs }
+          }
+          case 'execute_agent_tool':
+            return { frame_id: 'fixture-frame', width: 1280, height: 800, capture_ms: 41, image_url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==' }
+          case 'setup_whisper_voice':
+            w.__whisperReady = true
+            // fall through to the current worker status
           case 'voice_status':
             return {
-              env_ready: w.__kokoroSetupDone,
-              kokoro_model_ready: w.__kokoroSetupDone,
-              server_running: w.__kokoroSetupDone,
+              env_ready: w.__whisperReady,
+              whisper_model_ready: w.__whisperReady,
+              server_running: w.__whisperReady,
               installing: false,
-              stage: w.__kokoroSetupDone ? 'ready' : 'idle',
-              message: w.__kokoroSetupDone ? 'Kokoro-82M ready' : '',
-              active_port: w.__kokoroSetupDone ? 8089 : null,
-              model_dir: 'D:\\.sytra\\voice-models\\kokoro-82m',
-              voices: [
-                { id: 'auto', label: 'Auto (EN / PT-BR)', lang: 'auto' },
-                { id: 'af_heart', label: 'Kokoro Heart (US F)', lang: 'en-us' },
-                { id: 'pf_dora', label: 'Kokoro Dora (PT-BR F)', lang: 'pt-br' },
-              ],
+              stage: w.__whisperReady ? 'ready' : 'idle',
+              message: w.__whisperReady ? 'Whisper ready' : '',
+              model_dir: 'voice-models/whisper-base',
+              model: 'Systran/faster-whisper-base',
             }
-          case 'setup_kokoro_voice':
-            w.__kokoroSetupDone = true
-            return {
-              env_ready: true,
-              kokoro_model_ready: true,
-              server_running: true,
-              installing: false,
-              stage: 'ready',
-              message: 'Kokoro-82M ready',
-              active_port: 8089,
-              model_dir: 'D:\\.sytra\\voice-models\\kokoro-82m',
-              voices: [
-                { id: 'auto', label: 'Auto (EN / PT-BR)', lang: 'auto' },
-                { id: 'af_heart', label: 'Kokoro Heart (US F)', lang: 'en-us' },
-                { id: 'pf_dora', label: 'Kokoro Dora (PT-BR F)', lang: 'pt-br' },
-              ],
-            }
-          case 'voice_synthesize':
-            w.__kokoroSynthCalls.push({ text: args.text, voice: args.voice })
-            return {
-              audio_base64: 'UklGRjIAAABXQVZFZm10IBAAAAABAAEAQBYAAIA+AAACABAAZGF0YQ4AAAAAAAAAAAAAAAAAAAAAAA==',
-              mime: 'audio/wav',
-            }
+          case 'voice_transcribe':
+            w.__voiceRequests.push({ partial: args.partial })
+            return { text: w.__voiceTranscript, language: 'pt', duration_sec: 1.15, language_probability: 0.98 }
           default:
             return null
         }
@@ -837,7 +825,7 @@ test('Lil Sytra custom agents drawer, voice dictation, Kokoro-82M setup/live cha
     const lastUser = [...(body.messages ?? [])].reverse().find(m => m.role === 'user')?.content || ''
     const reply = lastUser.includes('Proactive Autonomous Update')
       ? '### Autonomous Health Briefing\n\n| Metric | Value |\n| --- | --- |\n| GPU Backend | CUDA 12GB |\n\nAll local systems healthy.'
-      : 'Hello! Voice pipeline with Kokoro 82M is working smoothly.'
+      : 'Hello! Local Whisper live voice is working smoothly.'
     const sse = [
       `data: ${JSON.stringify({ choices: [{ delta: { content: reply } }] })}`,
       '',
@@ -860,8 +848,13 @@ test('Lil Sytra custom agents drawer, voice dictation, Kokoro-82M setup/live cha
   // Configure a custom agent with the quick System Monitor preset
   await page.getByRole('button', { name: 'System Monitor', exact: true }).click()
   await expect(page.locator('#agent-name-input')).toHaveValue('Lil Sytra')
+  await page.locator('#agent-computer-mode').selectOption('dedicated')
   await page.locator('#btn-save-agent').click()
   await expect(page.locator('.studio-status')).toContainText('Saved agent "Lil Sytra"')
+  await page.getByRole('button', { name: 'Observe screen' }).click()
+  await expect(page.locator('.computer-preview')).toBeVisible()
+  await page.getByRole('button', { name: 'Run routine now' }).click()
+  await expect(page.locator('.routine-result')).toContainText('Background result')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
 
   // Verify aligned compact composer controls (26px) & embedded voice controls (28px beside Send)
@@ -887,26 +880,27 @@ test('Lil Sytra custom agents drawer, voice dictation, Kokoro-82M setup/live cha
   const spanCenterY = sendSpanBox!.y + sendSpanBox!.height / 2
   expect(Math.abs(sendCenterY - spanCenterY)).toBeLessThanOrEqual(1.5)
 
-  // 2. Open Voice / Kokoro-82M config panel, run Setup Kokoro 82M, pick pf_dora voice
+  // 2. Prepare local Whisper before opening the microphone.
   await page.locator('#btn-voice-panel').click()
-  await expect(page.locator('#voice-kokoro-panel')).toBeVisible()
-  await page.locator('#btn-setup-kokoro').click()
-  await expect(page.locator('[data-testid="kokoro-ready-badge"]')).toBeVisible()
-  await page.locator('#select-kokoro-voice').selectOption('pf_dora')
+  await expect(page.locator('#voice-whisper-panel')).toBeVisible()
+  await page.locator('#btn-setup-whisper').click()
+  await expect(page.locator('[data-testid="whisper-ready-badge"]')).toBeVisible()
 
   // 3. Single Mic dictation populates composer input
   await page.locator('#btn-voice-mic').click()
   await expect(page.locator('#btn-voice-mic')).toHaveAttribute('aria-pressed', 'true')
-  await page.evaluate(() => (window as any).__activeMockRec.__emit('Check status via voice'))
+  await page.evaluate(() => (window as any).__emitVoice('Check status via voice'))
+  await page.locator('#btn-voice-mic').click()
   await expect(page.locator('#chat-prompt')).toHaveValue('Check status via voice')
 
-  // 4. Start Real-Time Live Voice chat -> speaking triggers automatic turn + Kokoro-82M synthesis
+  // 4. Live voice finalizes on silence and speaks with an offline system voice.
   await page.locator('#btn-live-voice').click()
   await expect(page.locator('#btn-live-voice')).toHaveAttribute('aria-pressed', 'true')
-  await page.evaluate(() => (window as any).__activeMockRec.__emit('Oi Lil Sytra, tudo bem?'))
+  await page.evaluate(() => (window as any).__emitVoice('Oi Lil Sytra, tudo bem?', true))
   await expect(page.locator('.message')).toHaveCount(2)
-  await expect(page.locator('.message').last()).toContainText('Kokoro 82M is working smoothly')
-  await expect.poll(async () => page.evaluate(() => (window as any).__kokoroSynthCalls.length)).toBeGreaterThan(0)
+  await expect(page.locator('.message').last()).toContainText('Local Whisper live voice is working smoothly')
+  await expect.poll(async () => page.evaluate(() => (window as any).__systemSpeech.length)).toBeGreaterThan(0)
+  await expect.poll(async () => page.evaluate(() => (window as any).__voiceRequests.some((r: any) => !r.partial))).toBe(true)
   await page.locator('#btn-live-voice').click()
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
 
@@ -990,7 +984,10 @@ test('models hub configures Sytra-Helix 30B+ MoE indexing, oracle generation, an
               cpu_kv_cache: false,
             }
           case 'list_catalog':
-            return []
+            return [
+              { id: 'Qwen/Qwen4-35B-A3B', name: 'Qwen4 35B A3B', size_gb: 113.65, format: 'safetensors', tags: ['moe', 'vllm'], architecture: 'Qwen4MoeForConditionalGeneration', license: 'apache-2.0', downloadable: true, recommended: false },
+              { id: 'Qwen/Qwen2.5-7B-Instruct', name: 'Qwen2.5 7B Instruct', size_gb: 15.2, format: 'safetensors', tags: ['chat', 'legacy'], architecture: 'Qwen2ForCausalLM', license: 'apache-2.0', downloadable: true, recommended: false },
+            ]
           case 'list_local_models':
             return [{
               id: 'RedHatAI/Qwen3-30B-A3B-quantized.w4a16',
@@ -1052,7 +1049,24 @@ test('models hub configures Sytra-Helix 30B+ MoE indexing, oracle generation, an
   })
 
   await page.goto('/')
+  await expect(page.locator('.model-card', { hasText: 'Qwen4 35B A3B' })).toBeVisible()
+  await expect(page.locator('.model-card', { hasText: 'Qwen2.5 7B Instruct' })).toHaveCount(0)
+  await page.locator('.catalog-search').fill('Qwen2.5')
+  await expect(page.locator('.model-card', { hasText: 'Qwen2.5 7B Instruct' })).toBeVisible()
+  await page.locator('.catalog-search').fill('')
   await page.getByRole('button', { name: /Switch to Advanced mode/ }).click()
+
+  await page.setViewportSize({ width: 1000, height: 800 })
+  const servingBounds = await page.locator('.serving-section').boundingBox()
+  expect(servingBounds).not.toBeNull()
+  for (const button of await page.locator('.serving-section button, .native-index-row select').all()) {
+    const bounds = await button.boundingBox()
+    if (!bounds) continue
+    expect(bounds.x).toBeGreaterThanOrEqual(servingBounds!.x)
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(servingBounds!.x + servingBounds!.width + 1)
+  }
+  await page.getByRole('button', { name: /Update llama.cpp/ }).click()
+  await expect(page.locator('.runtime-message')).toContainText('llama.cpp updated')
 
   await page.locator('#serve-model-path').fill('D:\\local-models\\RedHatAI--Qwen3-30B-A3B-quantized.w4a16')
   await page.getByRole('button', { name: /Build expert index/ }).click()

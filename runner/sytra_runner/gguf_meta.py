@@ -5,12 +5,40 @@ never from the model file name.
 """
 from __future__ import annotations
 
+import re
 import struct
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, BinaryIO
 
 GGUF_MAGIC = b"GGUF"
+_SPLIT_NAME = re.compile(r"^(.*)-(\d{5})-of-(\d{5})\.gguf$", re.IGNORECASE)
+
+
+def gguf_auxiliary_kind(path: str | Path) -> str | None:
+    name = Path(path).name.lower()
+    if "mmproj" in name or "projector" in name:
+        return "projector"
+    if name.startswith(("mtp-", "mtp_")) or re.search(r"(?:^|[._-])(?:lora|dflash\d*|draft)(?:[._-]|$)", name):
+        return "adapter or draft"
+    return None
+
+
+def gguf_split_files(path: str | Path) -> list[Path]:
+    """Resolve a split model to every sibling shard, in llama.cpp load order."""
+    path = Path(path)
+    match = _SPLIT_NAME.fullmatch(path.name)
+    if not match:
+        return [path]
+    prefix, part, total = match.groups()
+    count = int(total)
+    if not 1 <= int(part) <= count:
+        raise GgufMetadataError(f"Invalid GGUF shard name: {path.name}")
+    files = [path.with_name(f"{prefix}-{i:05d}-of-{count:05d}{path.suffix}") for i in range(1, count + 1)]
+    for shard in files:
+        if not shard.is_file():
+            raise GgufMetadataError(f"Missing GGUF shard: {shard.name}")
+    return files
 
 # https://github.com/ggerganov/ggml/blob/master/docs/gguf.md
 GGUF_UINT8, GGUF_INT8, GGUF_UINT16, GGUF_INT16 = 0, 1, 2, 3
@@ -70,11 +98,17 @@ class GgufMetadata:
         return data
 
     def config_for_kv(self) -> dict[str, Any]:
+        prefix = self.architecture
+        head_dim = max(
+            _positive(self.raw, f"{prefix}.attention.key_length") or 0,
+            _positive(self.raw, f"{prefix}.attention.value_length") or 0,
+        ) or None
         return {
             "num_hidden_layers": self.n_layer,
             "num_attention_heads": self.n_head,
             "num_key_value_heads": self.n_head_kv or self.n_head,
             "hidden_size": self.n_embd,
+            "head_dim": head_dim,
         }
 
 
@@ -145,6 +179,10 @@ def _positive(raw: dict[str, Any], *keys: str) -> int | None:
             continue
         if isinstance(value, (int, float)) and value > 0:
             return int(value)
+        if isinstance(value, list):
+            positive = [int(item) for item in value if isinstance(item, (int, float)) and not isinstance(item, bool) and item > 0]
+            if positive:
+                return max(positive)
     return None
 
 
@@ -235,13 +273,7 @@ def try_read_gguf_metadata(path: str | Path) -> GgufMetadata | None:
         return None
 
 
-def read_gguf_layer_sizes(path: str | Path, n_layer: int) -> tuple[list[int], list[int]] | None:
-    """Tensor byte spans for layer and expert placement, without reading weights.
-
-    Include alignment padding in each span. Unknown/split layouts cannot safely
-    justify expert offload and return None instead of estimating from active params.
-    """
-    import re
+def _read_gguf_shard_layer_sizes(path: Path, n_layer: int) -> tuple[list[int], list[int]] | None:
     try:
         with Path(path).open("rb") as handle:
             if handle.read(4) != GGUF_MAGIC or _read_u32(handle) not in (2, 3):
@@ -253,8 +285,6 @@ def read_gguf_layer_sizes(path: str | Path, n_layer: int) -> tuple[list[int], li
             for _ in range(kv_count):
                 key = _read_string(handle)
                 value = _read_value(handle, _read_u32(handle))
-                if key == "split.count" and value > 1:
-                    return None
                 if key == "general.alignment":
                     alignment = value
             if type(alignment) is not int or alignment <= 0 or alignment > 1024**2:
@@ -285,6 +315,23 @@ def read_gguf_layer_sizes(path: str | Path, n_layer: int) -> tuple[list[int], li
                 layers[layer] += end - offset
                 if re.search(r"ffn_(gate|up|down).*_exps", name):
                     experts[layer] += end - offset
-        return (layers, experts) if all(layers) else None
+        return layers, experts
     except (OSError, GgufMetadataError, struct.error, IndexError, TypeError):
         return None
+
+
+def read_gguf_layer_sizes(path: str | Path, n_layer: int) -> tuple[list[int], list[int]] | None:
+    """Sum tensor byte spans across all shards without loading weight data."""
+    try:
+        shards = gguf_split_files(path)
+    except GgufMetadataError:
+        return None
+    layers, experts = [0] * n_layer, [0] * n_layer
+    for shard in shards:
+        sizes = _read_gguf_shard_layer_sizes(shard, n_layer)
+        if sizes is None:
+            return None
+        for i in range(n_layer):
+            layers[i] += sizes[0][i]
+            experts[i] += sizes[1][i]
+    return (layers, experts) if all(layers) else None

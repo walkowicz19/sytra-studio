@@ -8,7 +8,7 @@ import type {
   CompatResult, MergeMethod, HfParams, CatalogEntry,
   ModelDownloadStatus, LocalModelItem, MoeIndexResult,
   ChatTargetsReport, AgentProfile, MemoryEntry,
-  VoiceAudioResponse, VoiceRuntimeStatus, VoiceTranscriptResponse,
+  AgentRuntimeStatus, VoiceRuntimeStatus, VoiceTranscriptResponse,
 } from './types'
 
 export interface AppSettings {
@@ -213,6 +213,8 @@ export const api = {
   stopChatServer: () =>
     invoke<boolean>('stop_chat_server'),
 
+  provisionLlamaRuntime: () => invoke<void>('provision_llama_runtime'),
+
   chatServerRunning: () =>
     invoke<boolean>('chat_server_running'),
 
@@ -263,6 +265,8 @@ export const api = {
   },
 
   listChatAgents: () => invoke<AgentProfile[]>('list_chat_agents'),
+  agentRuntime: (operation: 'status' | 'enable' | 'run' | 'cancel' | 'computer_stop' | 'startup', payload: Record<string, unknown> = {}) =>
+    invoke<AgentRuntimeStatus>('agent_runtime', { operation, payload }),
   saveChatAgent: (agent: AgentProfile) => invoke<AgentProfile>('save_chat_agent', { agent }),
   deleteChatAgent: (id: string) => invoke<void>('delete_chat_agent', { id }),
 
@@ -301,18 +305,12 @@ export const api = {
     invoke<string>('unload_chat_model', { provider, baseUrl, model }),
 
   voiceStatus: () => invoke<VoiceRuntimeStatus>('voice_status'),
-  setupKokoroVoice: () => invoke<VoiceRuntimeStatus>('setup_kokoro_voice'),
-  voiceSynthesize: (text: string, voice?: string, speed?: number, lang?: string) =>
-    invoke<VoiceAudioResponse>('voice_synthesize', {
-      text,
-      voice: voice ?? 'auto',
-      speed: speed ?? 1.0,
-      lang: lang ?? 'auto',
-    }),
-  voiceTranscribe: (audioBase64: string, language?: string) =>
+  setupWhisperVoice: () => invoke<VoiceRuntimeStatus>('setup_whisper_voice'),
+  voiceTranscribe: (audioBase64: string, language?: string, partial = false) =>
     invoke<VoiceTranscriptResponse>('voice_transcribe', {
       audioBase64,
       language: language ?? 'auto',
+      partial,
     }),
   stopVoiceEngine: () => invoke<void>('stop_voice_engine'),
 }
@@ -460,28 +458,20 @@ function mockInvoke<T>(cmd: string, args?: unknown): Promise<T> {
   if (cmd === 'unload_chat_model') {
     return Promise.resolve(`Unloaded ${String(payload.model || payload.provider || 'model')} from GPU/RAM.` as T)
   }
-  if (cmd === 'voice_status' || cmd === 'setup_kokoro_voice') {
+  if (cmd === 'agent_runtime') {
+    return Promise.resolve({ available: false, enabled: false, jobs: {} } as T)
+  }
+  if (cmd === 'voice_status' || cmd === 'setup_whisper_voice') {
     return Promise.resolve({
       env_ready: false,
-      kokoro_model_ready: false,
+      whisper_model_ready: false,
       server_running: false,
-      installing: cmd === 'setup_kokoro_voice',
-      stage: cmd === 'setup_kokoro_voice' ? 'installing_env' : 'idle',
-      message: cmd === 'setup_kokoro_voice' ? 'Mock setup running...' : '',
+      installing: false,
+      stage: 'idle',
+      message: 'Local Whisper requires the desktop runtime.',
       active_port: null,
-      model_dir: 'D:\\.sytra\\voice-models\\kokoro-82m',
-      voices: [
-        { id: 'auto', label: 'Auto (EN / PT-BR)', lang: 'auto' },
-        { id: 'af_heart', label: 'Kokoro Heart (US F)', lang: 'en-us' },
-        { id: 'pf_dora', label: 'Kokoro Dora (PT-BR F)', lang: 'pt-br' },
-      ],
-    } as T)
-  }
-  if (cmd === 'voice_synthesize') {
-    // Valid tiny silent WAV header + 16 samples
-    return Promise.resolve({
-      audio_base64: 'UklGRjIAAABXQVZFZm10IBAAAAABAAEAQBYAAIA+AAACABAAZGF0YQ4AAAAAAAAAAAAAAAAAAAAAAA==',
-      mime: 'audio/wav',
+      model_dir: 'D:\\.sytra\\voice-models\\whisper-base',
+      model: 'Systran/faster-whisper-base',
     } as T)
   }
   if (cmd === 'voice_transcribe') {

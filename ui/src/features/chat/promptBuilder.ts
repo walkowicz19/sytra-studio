@@ -49,7 +49,7 @@ export function buildLightweightSystemPrompt(opts: {
   mcpPermission?: 'ask' | 'auto' | 'off'
   tools: { exposedName: string; item: IndexedTool }[]
   agentPrompt?: string
-  computerMode?: 'sandbox' | 'pc_ask' | 'pc_auto'
+  computerMode?: 'sandbox' | 'dedicated' | 'pc_ask' | 'pc_auto'
   recalledMemories?: PromptMemorySnippet[]
 }): string {
   const sections: string[] = [
@@ -78,6 +78,8 @@ export function buildLightweightSystemPrompt(opts: {
     sections.push(
       opts.computerMode === 'sandbox'
         ? 'Environment: Isolated 24/7 agent workspace (host PC untouched).'
+        : opts.computerMode === 'dedicated'
+        ? 'Environment: Dedicated isolated desktop with persistent browser profile and workspace. Use computer_observe and computer_act; observe before acting and batch only logically related actions.'
         : 'Environment: Host PC access enabled with user approval.',
     )
   }

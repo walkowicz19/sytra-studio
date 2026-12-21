@@ -244,6 +244,22 @@ def test_safetensors_selection_keeps_all_shards():
     assert {name for name in selected if name.endswith(".safetensors")} == set(files[2:])
 
 
+def test_modern_gguf_selection_excludes_drafts_and_lora():
+    files = [
+        "UD-Q4_K_M/model-UD-Q4_K_M-00001-of-00002.gguf",
+        "UD-Q4_K_M/model-UD-Q4_K_M-00002-of-00002.gguf",
+        "MTP/dflash-model-Q4_K_M.gguf",
+        "model.UD-Q4_K_M.lora.gguf",
+        "mmproj-BF16.gguf",
+        "mmproj-Q8_0.gguf",
+    ]
+    selected = FastHFDownloader.select_files(files, quant="Q4_K_M")
+    assert selected == [*files[:2], "mmproj-BF16.gguf"]
+    with pytest.raises(ValueError, match="no GGUF"):
+        FastHFDownloader.select_files(["model.lora.gguf", "mmproj-BF16.gguf"])
+    assert FastHFDownloader.select_files(["model-MTP-Q4_K_M.gguf"]) == ["model-MTP-Q4_K_M.gguf"]
+
+
 def test_shard_manager_mock_manifest():
     class MockDownloader:
         def fetch_manifest(self, revision="main"):

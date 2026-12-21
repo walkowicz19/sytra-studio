@@ -1,11 +1,11 @@
 [
  {
-  "model_id": "mistralai/Mistral-7B-v0.1",
-  "name": "Mistral 7B v0.1",
-  "param_count": 7242000000,
-  "architecture": "MistralForCausalLM",
+  "model_id": "Qwen/Qwen4-35B-A3B",
+  "name": "Qwen4 35B A3B",
+  "param_count": 56823261843,
+  "architecture": "Qwen4MoeForConditionalGeneration",
   "dtype": "bfloat16",
-  "moe_active_params": null,
+  "moe_active_params": 3000000000,
   "license": "apache-2.0",
   "default_target_modules": [
    "q_proj",
@@ -16,65 +16,64 @@
    "up_proj",
    "down_proj"
   ],
-  "tokenizer_id": "mistralai/Mistral-7B-v0.1",
+  "tokenizer_id": "Qwen/Qwen4-35B-A3B",
   "use_case_tags": [
-   "general",
-   "completion",
-   "fine-tuning"
+   "moe",
+   "coding",
+   "reasoning",
+   "multimodal",
+   "vllm"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
   "downloadable": true,
   "workflows": [
-   "finetune",
-   "merge",
    "inference"
   ],
   "gated": false,
-  "approx_download_gb": 14.5,
-  "explicit_risks": []
+  "approx_download_gb": 113.65,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
  },
  {
-  "model_id": "Qwen/Qwen2.5-Coder-7B-Instruct",
-  "name": "Qwen2.5 Coder 7B Instruct",
-  "param_count": 7620000000,
-  "architecture": "Qwen2ForCausalLM",
+  "model_id": "unsloth/Qwen4-35B-A3B-GGUF",
+  "name": "Qwen4 35B A3B GGUF",
+  "param_count": 56376690560,
+  "architecture": "qwen4exp",
   "dtype": "bfloat16",
-  "moe_active_params": null,
+  "moe_active_params": 3000000000,
   "license": "apache-2.0",
   "default_target_modules": [
    "q_proj",
    "k_proj",
    "v_proj",
-   "o_proj",
-   "gate_proj",
-   "up_proj",
-   "down_proj"
+   "o_proj"
   ],
-  "tokenizer_id": "Qwen/Qwen2.5-Coder-7B-Instruct",
+  "tokenizer_id": "Qwen/Qwen4-35B-A3B",
   "use_case_tags": [
-   "code",
-   "frontend",
-   "instruction-following",
-   "fine-tuning"
+   "moe",
+   "coding",
+   "reasoning",
+   "multimodal"
   ],
-  "benchmark_hint": "high",
-  "format": "safetensors",
+  "benchmark_hint": "medium",
+  "format": "gguf",
   "downloadable": true,
   "workflows": [
-   "finetune",
-   "merge",
    "inference"
   ],
   "gated": false,
-  "approx_download_gb": 15.2,
-  "explicit_risks": []
+  "approx_download_gb": 36.1,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
  },
  {
-  "model_id": "Qwen/Qwen2.5-Coder-14B-Instruct",
-  "name": "Qwen2.5 Coder 14B Instruct",
-  "param_count": 14770000000,
-  "architecture": "Qwen2ForCausalLM",
+  "model_id": "meta-models/Muse-Glimmer-1.5-30B",
+  "name": "Muse Glimmer 1.5 30B",
+  "param_count": 29776626688,
+  "architecture": "MuseGlimmerForConditionalGeneration",
   "dtype": "bfloat16",
   "moe_active_params": null,
   "license": "apache-2.0",
@@ -87,60 +86,1303 @@
    "up_proj",
    "down_proj"
   ],
-  "tokenizer_id": "Qwen/Qwen2.5-Coder-14B-Instruct",
-  "use_case_tags": [
-   "code",
-   "instruction-following",
-   "fine-tuning",
-   "kairos-sophron"
-  ],
-  "benchmark_hint": "high",
-  "format": "safetensors",
-  "downloadable": true,
-  "workflows": [
-   "finetune",
-   "merge",
-   "inference"
-  ],
-  "gated": false,
-  "approx_download_gb": 29.5,
-  "explicit_risks": []
- },
- {
-  "model_id": "Qwen/Qwen2.5-7B-Instruct",
-  "name": "Qwen2.5 7B Instruct",
-  "param_count": 7620000000,
-  "architecture": "Qwen2ForCausalLM",
-  "dtype": "bfloat16",
-  "moe_active_params": null,
-  "license": "apache-2.0",
-  "default_target_modules": [
-   "q_proj",
-   "k_proj",
-   "v_proj",
-   "o_proj",
-   "gate_proj",
-   "up_proj",
-   "down_proj"
-  ],
-  "tokenizer_id": "Qwen/Qwen2.5-7B-Instruct",
+  "tokenizer_id": "meta-models/Muse-Glimmer-1.5-30B",
   "use_case_tags": [
    "chat",
-   "general",
-   "instruction-following",
-   "fine-tuning"
+   "multimodal",
+   "reasoning",
+   "vllm"
   ],
-  "benchmark_hint": "high",
+  "benchmark_hint": "medium",
   "format": "safetensors",
   "downloadable": true,
   "workflows": [
-   "finetune",
-   "merge",
    "inference"
   ],
   "gated": false,
-  "approx_download_gb": 15.2,
-  "explicit_risks": []
+  "approx_download_gb": 59.55,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "meta-models/Muse-Glimmer-1.5-30B-GGUF",
+  "name": "Muse Glimmer 1.5 30B GGUF",
+  "param_count": 27854794240,
+  "architecture": "muse-glimmer",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "meta-models/Muse-Glimmer-1.5-30B",
+  "use_case_tags": [
+   "chat",
+   "multimodal",
+   "reasoning"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 17.4,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "Walkowicz/kairos-archeion-1.0-moe-13b",
+  "name": "Kairos Archeion 1.0 MoE 13B",
+  "param_count": 13076336712,
+  "architecture": "k2-horizon",
+  "dtype": "bfloat16",
+  "moe_active_params": 9000000000,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "Walkowicz/kairos-archeion-1.0-moe-13b",
+  "use_case_tags": [
+   "moe",
+   "coding",
+   "database",
+   "kairos"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 8.05,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "Walkowicz/kairos-sophia-3.0-moe-26b",
+  "name": "Kairos Sophia 3.0 MoE 26B",
+  "param_count": 26070385152,
+  "architecture": "inkling2_loop",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "Walkowicz/kairos-sophia-3.0-moe-26b",
+  "use_case_tags": [
+   "moe",
+   "coding",
+   "multimodal",
+   "kairos"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 20.55,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "Walkowicz/kairos-sotos-3.5-1.7b",
+  "name": "Kairos Sotos 3.5 1.7B",
+  "param_count": 1728801600,
+  "architecture": "lfm3",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "other",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "Walkowicz/kairos-sotos-3.5-1.7b",
+  "use_case_tags": [
+   "small",
+   "chat",
+   "kairos"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 1.06,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "Walkowicz/kairos-sophron-3.0-4b",
+  "name": "Kairos Sophron 3.0 4B",
+  "param_count": 3975229440,
+  "architecture": "dory",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "other",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "Walkowicz/kairos-sophron-3.0-4b",
+  "use_case_tags": [
+   "small",
+   "coding",
+   "kairos"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 2.84,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "Walkowicz/kairos-phronesis-2.0-maxi",
+  "name": "Kairos Phronesis 2.0 Maxi",
+  "param_count": 8999178240,
+  "architecture": "k2-horizon",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "Walkowicz/kairos-phronesis-2.0-maxi",
+  "use_case_tags": [
+   "reasoning",
+   "kairos"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 6.47,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "Walkowicz/kairos-phronesis-2.0-mini",
+  "name": "Kairos Phronesis 2.0 Mini",
+  "param_count": 1728801600,
+  "architecture": "lfm3",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "Walkowicz/kairos-phronesis-2.0-mini",
+  "use_case_tags": [
+   "small",
+   "reasoning",
+   "kairos"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 1.64,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "Walkowicz/kairos-phronesis-2.0-nano",
+  "name": "Kairos Phronesis 2.0 Nano",
+  "param_count": 1078285824,
+  "architecture": "k2-horizon",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "Walkowicz/kairos-phronesis-2.0-nano",
+  "use_case_tags": [
+   "small",
+   "reasoning",
+   "kairos"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 0.78,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+  "name": "Nemotron Labs Cascade 3 30B A3B",
+  "param_count": 31577937344,
+  "architecture": "NemotronHForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": 3000000000,
+  "license": "other",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+  "use_case_tags": [
+   "moe",
+   "reasoning",
+   "coding",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 63.16,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "Nanbeige/Nanbeige4.3-3B",
+  "name": "Nanbeige 4.3 3B",
+  "param_count": 4169800704,
+  "architecture": "NanbeigeForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "Nanbeige/Nanbeige4.3-3B",
+  "use_case_tags": [
+   "small",
+   "chat",
+   "reasoning",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 8.34,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "openbmb/MiniCPM5-15B-A2.5B",
+  "name": "MiniCPM5 15B A2.5B",
+  "param_count": 15002556640,
+  "architecture": "MiniCPM5MoEForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": 2500000000,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "openbmb/MiniCPM5-15B-A2.5B",
+  "use_case_tags": [
+   "moe",
+   "chat",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 30.01,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "LiquidAI/LFM3-1.7B",
+  "name": "LFM3 1.7B",
+  "param_count": 1728801536,
+  "architecture": "Lfm3ForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "other",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "LiquidAI/LFM3-1.7B",
+  "use_case_tags": [
+   "small",
+   "chat",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 3.46,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "LiquidAI/LFM2.5-24B-A2B",
+  "name": "LFM2.5 24B A2B",
+  "param_count": 23971585280,
+  "architecture": "Lfm2MoeForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": 2000000000,
+  "license": "other",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "LiquidAI/LFM2.5-24B-A2B",
+  "use_case_tags": [
+   "moe",
+   "chat",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 47.94,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "LiquidAI/LFM2.5-8B-A1B",
+  "name": "LFM2.5 8B A1B",
+  "param_count": 8467856832,
+  "architecture": "Lfm2MoeForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": 1000000000,
+  "license": "other",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "LiquidAI/LFM2.5-8B-A1B",
+  "use_case_tags": [
+   "moe",
+   "chat",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 16.94,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "LiquidAI/LFM2.5-1.2B-Instruct",
+  "name": "LFM2.5 1.2B Instruct",
+  "param_count": 1170340608,
+  "architecture": "Lfm2ForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "other",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "LiquidAI/LFM2.5-1.2B-Instruct",
+  "use_case_tags": [
+   "small",
+   "chat",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 2.34,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "NousResearch/Arete-27B",
+  "name": "Arete 27B",
+  "param_count": 27356728560,
+  "architecture": "Qwen3_5ForConditionalGeneration",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "NousResearch/Arete-27B",
+  "use_case_tags": [
+   "reasoning",
+   "chat",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 54.71,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "Qwen/Qwen-AgentWorld-35B-A3B",
+  "name": "Qwen AgentWorld 35B A3B",
+  "param_count": 34660610688,
+  "architecture": "Qwen3_5MoeForConditionalGeneration",
+  "dtype": "bfloat16",
+  "moe_active_params": 3000000000,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "Qwen/Qwen-AgentWorld-35B-A3B",
+  "use_case_tags": [
+   "moe",
+   "agent",
+   "coding",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 69.32,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "ornith-ai/Ornith-1.5-9B-GGUF",
+  "name": "Ornith 1.5 9B GGUF",
+  "param_count": 9197093888,
+  "architecture": "qwen35",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "mit",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "ornith-ai/Ornith-1.5-9B-GGUF",
+  "use_case_tags": [
+   "chat",
+   "coding",
+   "multimodal"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 6.71,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+  "name": "Ornith 1.5 35B A3B GGUF",
+  "param_count": 35505251456,
+  "architecture": "qwen35moe",
+  "dtype": "bfloat16",
+  "moe_active_params": 3000000000,
+  "license": "mit",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+  "use_case_tags": [
+   "moe",
+   "coding",
+   "multimodal"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 22.62,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "Qwen/Qwen3-Coder-Next",
+  "name": "Qwen3 Coder Next",
+  "param_count": 79674391296,
+  "architecture": "Qwen3NextForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": 3000000000,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "Qwen/Qwen3-Coder-Next",
+  "use_case_tags": [
+   "moe",
+   "coding",
+   "agent",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 159.35,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "zai-org/GLM-4.7-Flash",
+  "name": "GLM 4.7 Flash",
+  "param_count": 31221488576,
+  "architecture": "Glm4MoeLiteForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": 3000000000,
+  "license": "mit",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "zai-org/GLM-4.7-Flash",
+  "use_case_tags": [
+   "moe",
+   "coding",
+   "reasoning",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 62.44,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "unsloth/GLM-4.7-Flash-GGUF",
+  "name": "GLM 4.7 Flash GGUF",
+  "param_count": 29943393920,
+  "architecture": "deepseek2",
+  "dtype": "bfloat16",
+  "moe_active_params": 3000000000,
+  "license": "mit",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "zai-org/GLM-4.7-Flash",
+  "use_case_tags": [
+   "moe",
+   "coding",
+   "reasoning"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 18.31,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "deepseek-ai/DeepSeek-V4-Flash",
+  "name": "DeepSeek V4 Flash",
+  "param_count": 290944616402,
+  "architecture": "DeepseekV4ForCausalLM",
+  "dtype": "mixed",
+  "moe_active_params": null,
+  "license": "mit",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "deepseek-ai/DeepSeek-V4-Flash",
+  "use_case_tags": [
+   "moe",
+   "frontier",
+   "coding",
+   "reasoning",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 159.62,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "zai-org/GLM-5.3",
+  "name": "GLM 5.3",
+  "param_count": 753329940480,
+  "architecture": "GlmMoeDsaForCausalLM",
+  "dtype": "float8_e4m3fn",
+  "moe_active_params": null,
+  "license": "other",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "zai-org/GLM-5.3",
+  "use_case_tags": [
+   "moe",
+   "frontier",
+   "coding",
+   "reasoning",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 755.63,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "MiniMaxAI/MiniMax-M2.7",
+  "name": "MiniMax M2.7",
+  "param_count": 228689764864,
+  "architecture": "MiniMaxM2ForCausalLM",
+  "dtype": "float8_e4m3fn",
+  "moe_active_params": null,
+  "license": "other",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "MiniMaxAI/MiniMax-M2.7",
+  "use_case_tags": [
+   "moe",
+   "frontier",
+   "coding",
+   "agent",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 230.13,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "deepseek-ai/DeepSeek-V3.2",
+  "name": "DeepSeek V3.2",
+  "param_count": 685355329792,
+  "architecture": "DeepseekV32ForCausalLM",
+  "dtype": "float8_e4m3fn",
+  "moe_active_params": null,
+  "license": "mit",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "deepseek-ai/DeepSeek-V3.2",
+  "use_case_tags": [
+   "moe",
+   "frontier",
+   "reasoning",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 689.48,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "moonshotai/Kimi-K2-Thinking",
+  "name": "Kimi K2 Thinking",
+  "param_count": 1026408240256,
+  "architecture": "DeepseekV3ForCausalLM",
+  "dtype": "mixed",
+  "moe_active_params": null,
+  "license": "other",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "moonshotai/Kimi-K2-Thinking",
+  "use_case_tags": [
+   "moe",
+   "frontier",
+   "reasoning",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 594.23,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "unsloth/Qwen3.5-0.8B-GGUF",
+  "name": "Qwen3.5 0.8B GGUF",
+  "param_count": 752393024,
+  "architecture": "qwen35",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "Qwen/Qwen3.5-0.8B",
+  "use_case_tags": [
+   "small",
+   "chat",
+   "multimodal"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 0.74,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "unsloth/Qwen3.5-2B-GGUF",
+  "name": "Qwen3.5 2B GGUF",
+  "param_count": 1881825088,
+  "architecture": "qwen35",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "Qwen/Qwen3.5-2B",
+  "use_case_tags": [
+   "small",
+   "chat",
+   "multimodal"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 1.95,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "unsloth/Qwen3.5-4B-GGUF",
+  "name": "Qwen3.5 4B GGUF",
+  "param_count": 4205751296,
+  "architecture": "qwen35",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "Qwen/Qwen3.5-4B",
+  "use_case_tags": [
+   "small",
+   "chat",
+   "multimodal"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 3.42,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "unsloth/Qwen3.5-9B-GGUF",
+  "name": "Qwen3.5 9B GGUF",
+  "param_count": 8953803264,
+  "architecture": "qwen35",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "Qwen/Qwen3.5-9B",
+  "use_case_tags": [
+   "chat",
+   "coding",
+   "multimodal"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 6.6,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "unsloth/Qwen3.5-35B-A3B-GGUF",
+  "name": "Qwen3.5 35B A3B GGUF",
+  "param_count": 34660610688,
+  "architecture": "qwen35moe",
+  "dtype": "bfloat16",
+  "moe_active_params": 3000000000,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "Qwen/Qwen3.5-35B-A3B",
+  "use_case_tags": [
+   "moe",
+   "coding",
+   "multimodal"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 22.92,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "LiquidAI/LFM3-1.7B-GGUF",
+  "name": "LFM3 1.7B GGUF",
+  "param_count": 1728801600,
+  "architecture": "lfm3",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "other",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "LiquidAI/LFM3-1.7B",
+  "use_case_tags": [
+   "small",
+   "chat"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 1.1,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "google/gemma-4-E4B-it-qat-q4_0-gguf",
+  "name": "Gemma 4 E4B QAT GGUF",
+  "param_count": 7463013674,
+  "architecture": "gemma4",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "google/gemma-4-E4B-it",
+  "use_case_tags": [
+   "small",
+   "chat",
+   "multimodal"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 6.15,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "google/gemma-4-12B-it-qat-q4_0-gguf",
+  "name": "Gemma 4 12B QAT GGUF",
+  "param_count": 11907350576,
+  "architecture": "gemma4",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "google/gemma-4-12B-it",
+  "use_case_tags": [
+   "chat",
+   "multimodal"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 7.15,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "google/gemma-4-26B-A4B-it-qat-q4_0-gguf",
+  "name": "Gemma 4 26B A4B QAT GGUF",
+  "param_count": 25233142046,
+  "architecture": "gemma4",
+  "dtype": "bfloat16",
+  "moe_active_params": 4000000000,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "google/gemma-4-26B-A4B-it",
+  "use_case_tags": [
+   "moe",
+   "chat",
+   "multimodal"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 15.64,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
+ },
+ {
+  "model_id": "mistralai/Devstral-Small-2-24B-Instruct-2512",
+  "name": "Devstral Small 2 24B",
+  "param_count": 24011361280,
+  "architecture": "Mistral3ForConditionalGeneration",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "mistralai/Devstral-Small-2-24B-Instruct-2512",
+  "use_case_tags": [
+   "coding",
+   "agent",
+   "vllm"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 48.02,
+  "explicit_risks": [
+   "Requires a compatible vLLM release and sufficient accelerator/RAM memory."
+  ]
+ },
+ {
+  "model_id": "unsloth/Kimi-K2.7-Code-GGUF",
+  "name": "Kimi K2.7 Code GGUF",
+  "param_count": 1026408232448,
+  "architecture": "deepseek2",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "other",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ],
+  "tokenizer_id": "unsloth/Kimi-K2.7-Code-GGUF",
+  "use_case_tags": [
+   "moe",
+   "coding",
+   "large"
+  ],
+  "benchmark_hint": "medium",
+  "format": "gguf",
+  "downloadable": true,
+  "workflows": [
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": null,
+  "explicit_risks": [
+   "Requires llama.cpp with support for this GGUF architecture."
+  ]
  },
  {
   "model_id": "Qwen/Qwen3.5-9B-Base",
@@ -175,45 +1417,6 @@
   "approx_download_gb": 20.0,
   "explicit_risks": [
    "Never treat as Qwen2. Vision tensors must not receive text LoRA."
-  ]
- },
- {
-  "model_id": "Qwen/Qwen3-4B-Instruct-2507",
-  "name": "Qwen3 4B Instruct 2507",
-  "param_count": 4022468096,
-  "architecture": "Qwen3ForCausalLM",
-  "dtype": "bfloat16",
-  "moe_active_params": null,
-  "license": "apache-2.0",
-  "default_target_modules": [
-   "q_proj",
-   "k_proj",
-   "v_proj",
-   "o_proj",
-   "gate_proj",
-   "up_proj",
-   "down_proj"
-  ],
-  "tokenizer_id": "Qwen/Qwen3-4B-Instruct-2507",
-  "use_case_tags": [
-   "chat",
-   "instruction-following",
-   "fine-tuning",
-   "agent"
-  ],
-  "benchmark_hint": "high",
-  "format": "safetensors",
-  "downloadable": true,
-  "workflows": [
-   "finetune",
-   "merge",
-   "inference"
-  ],
-  "gated": false,
-  "approx_download_gb": 8.0,
-  "explicit_risks": [
-   "Non-thinking instruct checkpoint: does not emit <think> blocks. Do not enable thinking.",
-   "Distinct from Qwen/Qwen3-4B (hybrid thinking). eos is <|im_end|> (151645)."
   ]
  },
  {
@@ -257,45 +1460,6 @@
   "explicit_risks": [
    "Never treat as Qwen2. Vision tensors must not receive text LoRA.",
    "Hybrid Gated DeltaNet layers need in_proj_qkv/in_proj_z/out_proj plus MLP; q/k/v/o alone adapts only 8 of 32 layers."
-  ]
- },
- {
-  "model_id": "Qwen/Qwen3-14B",
-  "name": "Qwen3 14B",
-  "param_count": 14800000000,
-  "architecture": "Qwen3ForCausalLM",
-  "dtype": "bfloat16",
-  "moe_active_params": null,
-  "license": "apache-2.0",
-  "default_target_modules": [
-   "q_proj",
-   "k_proj",
-   "v_proj",
-   "o_proj",
-   "gate_proj",
-   "up_proj",
-   "down_proj"
-  ],
-  "tokenizer_id": "Qwen/Qwen3-14B",
-  "use_case_tags": [
-   "chat",
-   "reasoning",
-   "multilingual",
-   "fine-tuning",
-   "kairos-sotos"
-  ],
-  "benchmark_hint": "high",
-  "format": "safetensors",
-  "downloadable": true,
-  "workflows": [
-   "finetune",
-   "merge",
-   "inference"
-  ],
-  "gated": false,
-  "approx_download_gb": 29.6,
-  "explicit_risks": [
-   "Thinking mode is on by default. Fine-tune and serve with enable_thinking=False unless the dataset includes gold <think> spans."
   ]
  },
  {
@@ -345,6 +1509,233 @@
   ]
  },
  {
+  "model_id": "mistralai/Mistral-7B-v0.1",
+  "name": "Mistral 7B v0.1",
+  "param_count": 7242000000,
+  "architecture": "MistralForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "mistralai/Mistral-7B-v0.1",
+  "use_case_tags": [
+   "general",
+   "completion",
+   "fine-tuning",
+   "legacy"
+  ],
+  "benchmark_hint": "medium",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "finetune",
+   "merge",
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 14.5,
+  "explicit_risks": []
+ },
+ {
+  "model_id": "Qwen/Qwen2.5-Coder-7B-Instruct",
+  "name": "Qwen2.5 Coder 7B Instruct",
+  "param_count": 7620000000,
+  "architecture": "Qwen2ForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "Qwen/Qwen2.5-Coder-7B-Instruct",
+  "use_case_tags": [
+   "code",
+   "frontend",
+   "instruction-following",
+   "fine-tuning",
+   "legacy"
+  ],
+  "benchmark_hint": "high",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "finetune",
+   "merge",
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 15.2,
+  "explicit_risks": []
+ },
+ {
+  "model_id": "Qwen/Qwen2.5-Coder-14B-Instruct",
+  "name": "Qwen2.5 Coder 14B Instruct",
+  "param_count": 14770000000,
+  "architecture": "Qwen2ForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "Qwen/Qwen2.5-Coder-14B-Instruct",
+  "use_case_tags": [
+   "code",
+   "instruction-following",
+   "fine-tuning",
+   "kairos-sophron",
+   "legacy"
+  ],
+  "benchmark_hint": "high",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "finetune",
+   "merge",
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 29.5,
+  "explicit_risks": []
+ },
+ {
+  "model_id": "Qwen/Qwen2.5-7B-Instruct",
+  "name": "Qwen2.5 7B Instruct",
+  "param_count": 7620000000,
+  "architecture": "Qwen2ForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "Qwen/Qwen2.5-7B-Instruct",
+  "use_case_tags": [
+   "chat",
+   "general",
+   "instruction-following",
+   "fine-tuning",
+   "legacy"
+  ],
+  "benchmark_hint": "high",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "finetune",
+   "merge",
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 15.2,
+  "explicit_risks": []
+ },
+ {
+  "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+  "name": "Qwen3 4B Instruct 2507",
+  "param_count": 4022468096,
+  "architecture": "Qwen3ForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "Qwen/Qwen3-4B-Instruct-2507",
+  "use_case_tags": [
+   "chat",
+   "instruction-following",
+   "fine-tuning",
+   "agent",
+   "legacy"
+  ],
+  "benchmark_hint": "high",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "finetune",
+   "merge",
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 8.0,
+  "explicit_risks": [
+   "Non-thinking instruct checkpoint: does not emit <think> blocks. Do not enable thinking.",
+   "Distinct from Qwen/Qwen3-4B (hybrid thinking). eos is <|im_end|> (151645)."
+  ]
+ },
+ {
+  "model_id": "Qwen/Qwen3-14B",
+  "name": "Qwen3 14B",
+  "param_count": 14800000000,
+  "architecture": "Qwen3ForCausalLM",
+  "dtype": "bfloat16",
+  "moe_active_params": null,
+  "license": "apache-2.0",
+  "default_target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj",
+   "gate_proj",
+   "up_proj",
+   "down_proj"
+  ],
+  "tokenizer_id": "Qwen/Qwen3-14B",
+  "use_case_tags": [
+   "chat",
+   "reasoning",
+   "multilingual",
+   "fine-tuning",
+   "kairos-sotos",
+   "legacy"
+  ],
+  "benchmark_hint": "high",
+  "format": "safetensors",
+  "downloadable": true,
+  "workflows": [
+   "finetune",
+   "merge",
+   "inference"
+  ],
+  "gated": false,
+  "approx_download_gb": 29.6,
+  "explicit_risks": [
+   "Thinking mode is on by default. Fine-tune and serve with enable_thinking=False unless the dataset includes gold <think> spans."
+  ]
+ },
+ {
   "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
   "name": "Qwen2.5 0.5B Instruct",
   "param_count": 494000000,
@@ -366,7 +1757,8 @@
    "chat",
    "instruction-following",
    "fine-tuning",
-   "small"
+   "small",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -402,7 +1794,8 @@
    "chat",
    "instruction-following",
    "fine-tuning",
-   "small"
+   "small",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -438,7 +1831,8 @@
    "chat",
    "instruction-following",
    "fine-tuning",
-   "small"
+   "small",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -474,7 +1868,8 @@
    "chat",
    "instruction-following",
    "fine-tuning",
-   "large"
+   "large",
+   "legacy"
   ],
   "benchmark_hint": "high",
   "format": "safetensors",
@@ -508,7 +1903,8 @@
   "tokenizer_id": "Qwen/Qwen2.5-7B",
   "use_case_tags": [
    "base",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -540,7 +1936,8 @@
   "use_case_tags": [
    "small",
    "fast",
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -570,7 +1967,8 @@
   "use_case_tags": [
    "small",
    "fast",
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -599,7 +1997,8 @@
   "tokenizer_id": "Qwen/Qwen2.5-3B-Instruct",
   "use_case_tags": [
    "small",
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -628,7 +2027,8 @@
   "tokenizer_id": "Qwen/Qwen2.5-7B-Instruct",
   "use_case_tags": [
    "chat",
-   "general"
+   "general",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -657,7 +2057,8 @@
   "tokenizer_id": "Qwen/Qwen2.5-14B-Instruct",
   "use_case_tags": [
    "chat",
-   "general"
+   "general",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -686,7 +2087,8 @@
   "tokenizer_id": "Qwen/Qwen2.5-32B-Instruct",
   "use_case_tags": [
    "chat",
-   "large"
+   "large",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -716,7 +2118,8 @@
   "use_case_tags": [
    "chat",
    "large",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -745,7 +2148,8 @@
   "tokenizer_id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
   "use_case_tags": [
    "code",
-   "small"
+   "small",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -773,7 +2177,8 @@
   ],
   "tokenizer_id": "Qwen/Qwen2.5-Coder-7B-Instruct",
   "use_case_tags": [
-   "code"
+   "code",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -801,7 +2206,8 @@
   ],
   "tokenizer_id": "Qwen/Qwen2.5-Coder-14B-Instruct",
   "use_case_tags": [
-   "code"
+   "code",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -829,7 +2235,8 @@
   ],
   "tokenizer_id": "Qwen/Qwen2.5-Math-7B-Instruct",
   "use_case_tags": [
-   "math"
+   "math",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -859,7 +2266,8 @@
   "use_case_tags": [
    "moe",
    "chat",
-   "instruct"
+   "instruct",
+   "legacy"
   ],
   "benchmark_hint": "high",
   "format": "gguf",
@@ -889,7 +2297,8 @@
   "use_case_tags": [
    "moe",
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -919,7 +2328,8 @@
   "use_case_tags": [
    "moe",
    "large",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -948,7 +2358,8 @@
   "tokenizer_id": "HuggingFaceTB/SmolLM2-135M-Instruct",
   "use_case_tags": [
    "small",
-   "edge"
+   "edge",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -977,7 +2388,8 @@
   "tokenizer_id": "HuggingFaceTB/SmolLM2-360M-Instruct",
   "use_case_tags": [
    "small",
-   "edge"
+   "edge",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1006,7 +2418,8 @@
   "tokenizer_id": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
   "use_case_tags": [
    "small",
-   "fast"
+   "fast",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1035,7 +2448,8 @@
   "tokenizer_id": "microsoft/Phi-3-mini-4k-instruct",
   "use_case_tags": [
    "small",
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1064,7 +2478,8 @@
   "tokenizer_id": "microsoft/phi-4",
   "use_case_tags": [
    "reasoning",
-   "math"
+   "math",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1093,7 +2508,8 @@
   "tokenizer_id": "bartowski/Llama-3.2-1B-Instruct",
   "use_case_tags": [
    "small",
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1122,7 +2538,8 @@
   "tokenizer_id": "bartowski/Llama-3.2-3B-Instruct",
   "use_case_tags": [
    "small",
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1151,7 +2568,8 @@
   "tokenizer_id": "bartowski/Meta-Llama-3.1-8B-Instruct",
   "use_case_tags": [
    "chat",
-   "general"
+   "general",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1180,7 +2598,8 @@
   "tokenizer_id": "bartowski/Mistral-7B-Instruct-v0.3",
   "use_case_tags": [
    "chat",
-   "general"
+   "general",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1209,7 +2628,8 @@
   "tokenizer_id": "bartowski/gemma-2-2b-it",
   "use_case_tags": [
    "chat",
-   "small"
+   "small",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1238,7 +2658,8 @@
   "tokenizer_id": "bartowski/gemma-2-9b-it",
   "use_case_tags": [
    "chat",
-   "general"
+   "general",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1267,7 +2688,8 @@
   "tokenizer_id": "bartowski/Qwen2.5-0.5B-Instruct",
   "use_case_tags": [
    "small",
-   "fast"
+   "fast",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1296,7 +2718,8 @@
   "tokenizer_id": "unsloth/Qwen2.5-7B-Instruct",
   "use_case_tags": [
    "chat",
-   "unsloth"
+   "unsloth",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1325,7 +2748,8 @@
   "tokenizer_id": "unsloth/Llama-3.1-8B-Instruct",
   "use_case_tags": [
    "chat",
-   "unsloth"
+   "unsloth",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1355,7 +2779,8 @@
   "use_case_tags": [
    "small",
    "edge",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1384,7 +2809,8 @@
   "tokenizer_id": "deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B",
   "use_case_tags": [
    "reasoning",
-   "small"
+   "small",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1412,7 +2838,8 @@
   ],
   "tokenizer_id": "deepseek-ai/DeepSeek-R1-Distill-Qwen-7B",
   "use_case_tags": [
-   "reasoning"
+   "reasoning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1440,7 +2867,8 @@
   ],
   "tokenizer_id": "deepseek-ai/DeepSeek-R1-Distill-Qwen-14B",
   "use_case_tags": [
-   "reasoning"
+   "reasoning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1469,7 +2897,8 @@
   "tokenizer_id": "bartowski/OLMo-2-0425-1B-Instruct",
   "use_case_tags": [
    "chat",
-   "small"
+   "small",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1497,7 +2926,8 @@
   ],
   "tokenizer_id": "bartowski/OLMo-2-1124-7B-Instruct",
   "use_case_tags": [
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1527,7 +2957,8 @@
   "use_case_tags": [
    "large",
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1557,7 +2988,8 @@
   "use_case_tags": [
    "moe",
    "large",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1587,7 +3019,8 @@
   "use_case_tags": [
    "moe",
    "large",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1597,37 +3030,6 @@
   ],
   "gated": false,
   "approx_download_gb": 80.0,
-  "explicit_risks": []
- },
- {
-  "model_id": "unsloth/Kimi-K2.7-Code-GGUF",
-  "name": "Kimi K2.7 Code GGUF",
-  "param_count": 1000000000000,
-  "architecture": "KimiK25ForConditionalGeneration",
-  "dtype": "bfloat16",
-  "moe_active_params": null,
-  "license": "apache-2.0",
-  "default_target_modules": [
-   "q_proj",
-   "k_proj",
-   "v_proj",
-   "o_proj"
-  ],
-  "tokenizer_id": "unsloth/Kimi-K2.7-Code",
-  "use_case_tags": [
-   "coding",
-   "moe",
-   "large",
-   "unverified"
-  ],
-  "benchmark_hint": "medium",
-  "format": "gguf",
-  "downloadable": true,
-  "workflows": [
-   "inference"
-  ],
-  "gated": false,
-  "approx_download_gb": 295.0,
   "explicit_risks": []
  },
  {
@@ -1649,7 +3051,8 @@
    "moe",
    "frontier",
    "large",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -1682,7 +3085,8 @@
   "use_case_tags": [
    "chat",
    "small",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -1717,7 +3121,8 @@
   "use_case_tags": [
    "chat",
    "small",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -1751,7 +3156,8 @@
   "tokenizer_id": "meta-llama/Llama-3.1-8B-Instruct",
   "use_case_tags": [
    "chat",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -1785,7 +3191,8 @@
   "tokenizer_id": "mistralai/Mistral-7B-Instruct-v0.3",
   "use_case_tags": [
    "chat",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -1820,7 +3227,8 @@
   "use_case_tags": [
    "chat",
    "small",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -1855,7 +3263,8 @@
   "use_case_tags": [
    "reasoning",
    "fine-tuning",
-   "large"
+   "large",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -1890,7 +3299,8 @@
   "use_case_tags": [
    "chat",
    "small",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -1924,7 +3334,8 @@
   "tokenizer_id": "google/gemma-2-9b-it",
   "use_case_tags": [
    "chat",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -1958,7 +3369,8 @@
   "tokenizer_id": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
   "use_case_tags": [
    "small",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -1990,7 +3402,8 @@
   "use_case_tags": [
    "finetune",
    "4-bit",
-   "unsloth"
+   "unsloth",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -2022,7 +3435,8 @@
   "use_case_tags": [
    "finetune",
    "4-bit",
-   "unsloth"
+   "unsloth",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -2054,7 +3468,8 @@
   "use_case_tags": [
    "finetune",
    "4-bit",
-   "unsloth"
+   "unsloth",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -2086,7 +3501,8 @@
   "use_case_tags": [
    "small",
    "edge",
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2116,7 +3532,8 @@
   "use_case_tags": [
    "small",
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2146,7 +3563,8 @@
   "use_case_tags": [
    "small",
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2175,7 +3593,8 @@
   "tokenizer_id": "Qwen/Qwen3-4B",
   "use_case_tags": [
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2204,7 +3623,8 @@
   "tokenizer_id": "Qwen/Qwen3-8B",
   "use_case_tags": [
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2233,7 +3653,8 @@
   "tokenizer_id": "Qwen/Qwen3-14B",
   "use_case_tags": [
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2262,7 +3683,8 @@
   "tokenizer_id": "Qwen/Qwen3-32B",
   "use_case_tags": [
    "large",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2291,7 +3713,8 @@
   "tokenizer_id": "Qwen/QwQ-32B",
   "use_case_tags": [
    "reasoning",
-   "large"
+   "large",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2320,7 +3743,8 @@
   "tokenizer_id": "Qwen/Qwen2.5-Coder-32B-Instruct",
   "use_case_tags": [
    "code",
-   "large"
+   "large",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2349,7 +3773,8 @@
   "tokenizer_id": "unsloth/Phi-4-mini-instruct",
   "use_case_tags": [
    "small",
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2378,7 +3803,8 @@
   "tokenizer_id": "microsoft/Phi-3.5-mini-instruct",
   "use_case_tags": [
    "small",
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2407,7 +3833,8 @@
   "tokenizer_id": "bartowski/Phi-4",
   "use_case_tags": [
    "reasoning",
-   "math"
+   "math",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2437,7 +3864,8 @@
   "use_case_tags": [
    "large",
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2467,7 +3895,8 @@
   "use_case_tags": [
    "vision",
    "multimodal",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2499,7 +3928,8 @@
    "coding",
    "thinking",
    "moe",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2527,7 +3957,8 @@
   ],
   "tokenizer_id": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
   "use_case_tags": [
-   "reasoning"
+   "reasoning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2557,7 +3988,8 @@
   "use_case_tags": [
    "reasoning",
    "large",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2586,7 +4018,8 @@
   "tokenizer_id": "bartowski/gemma-2-27b-it",
   "use_case_tags": [
    "chat",
-   "large"
+   "large",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2616,7 +4049,8 @@
   "use_case_tags": [
    "small",
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2645,7 +4079,8 @@
   "tokenizer_id": "bartowski/gemma-3-4b-it",
   "use_case_tags": [
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2674,7 +4109,8 @@
   "tokenizer_id": "bartowski/gemma-3-12b-it",
   "use_case_tags": [
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2703,7 +4139,8 @@
   "tokenizer_id": "bartowski/gemma-3-27b-it",
   "use_case_tags": [
    "large",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2732,7 +4169,8 @@
   "tokenizer_id": "unsloth/Qwen2.5-Coder-7B-Instruct",
   "use_case_tags": [
    "code",
-   "unsloth"
+   "unsloth",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2761,7 +4199,8 @@
   "tokenizer_id": "unsloth/gemma-2-9b-it",
   "use_case_tags": [
    "chat",
-   "unsloth"
+   "unsloth",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2790,7 +4229,8 @@
   "tokenizer_id": "bartowski/Mistral-Nemo-Instruct-2407",
   "use_case_tags": [
    "chat",
-   "general"
+   "general",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2820,7 +4260,8 @@
   "use_case_tags": [
    "chat",
    "large",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2850,7 +4291,8 @@
   "use_case_tags": [
    "code",
    "large",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2879,7 +4321,8 @@
   "tokenizer_id": "ibm-granite/granite-3.1-8b-instruct",
   "use_case_tags": [
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2909,7 +4352,8 @@
   "use_case_tags": [
    "small",
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2938,7 +4382,8 @@
   "tokenizer_id": "NousResearch/Hermes-3-Llama-3.1-8B",
   "use_case_tags": [
    "chat",
-   "tool-use"
+   "tool-use",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2967,7 +4412,8 @@
   "tokenizer_id": "bartowski/Yi-1.5-9B-Chat",
   "use_case_tags": [
    "chat",
-   "multilingual"
+   "multilingual",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -2996,7 +4442,8 @@
   "tokenizer_id": "internlm/internlm2_5-7b-chat",
   "use_case_tags": [
    "chat",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3024,7 +4471,8 @@
   ],
   "tokenizer_id": "HuggingFaceH4/zephyr-7b-beta",
   "use_case_tags": [
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3053,7 +4501,8 @@
   "tokenizer_id": "bartowski/Qwen2.5-Math-1.5B-Instruct",
   "use_case_tags": [
    "math",
-   "small"
+   "small",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3083,7 +4532,8 @@
   "use_case_tags": [
    "math",
    "large",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3112,7 +4562,8 @@
   "tokenizer_id": "unsloth/DeepSeek-R1-Distill-Qwen-7B",
   "use_case_tags": [
    "reasoning",
-   "unsloth"
+   "unsloth",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3142,7 +4593,8 @@
   "use_case_tags": [
    "chat",
    "large",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3170,7 +4622,8 @@
   ],
   "tokenizer_id": "allenai/OLMo-2-1124-13B-Instruct",
   "use_case_tags": [
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3200,7 +4653,8 @@
   "use_case_tags": [
    "vision",
    "multimodal",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3231,7 +4685,8 @@
    "vision",
    "multimodal",
    "small",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3259,7 +4714,8 @@
   ],
   "tokenizer_id": "bartowski/Ministral-8B-Instruct-2410",
   "use_case_tags": [
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3288,7 +4744,8 @@
   "tokenizer_id": "unsloth/Llama-3.2-1B-Instruct",
   "use_case_tags": [
    "small",
-   "unsloth"
+   "unsloth",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3317,7 +4774,8 @@
   "tokenizer_id": "unsloth/Llama-3.2-3B-Instruct",
   "use_case_tags": [
    "small",
-   "unsloth"
+   "unsloth",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3345,7 +4803,8 @@
   ],
   "tokenizer_id": "bartowski/Qwen2.5-7B-Instruct",
   "use_case_tags": [
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3373,7 +4832,8 @@
   ],
   "tokenizer_id": "lmstudio-community/Qwen2.5-7B-Instruct",
   "use_case_tags": [
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3401,7 +4861,8 @@
   ],
   "tokenizer_id": "lmstudio-community/Meta-Llama-3.1-8B-Instruct",
   "use_case_tags": [
-   "chat"
+   "chat",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "gguf",
@@ -3434,7 +4895,8 @@
   "use_case_tags": [
    "chat",
    "fine-tuning",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3469,7 +4931,8 @@
   "use_case_tags": [
    "chat",
    "fine-tuning",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3504,7 +4967,8 @@
   "use_case_tags": [
    "small",
    "fine-tuning",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3539,7 +5003,8 @@
   "use_case_tags": [
    "code",
    "fine-tuning",
-   "large"
+   "large",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3574,7 +5039,8 @@
   "use_case_tags": [
    "chat",
    "fine-tuning",
-   "large"
+   "large",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3609,7 +5075,8 @@
   "use_case_tags": [
    "chat",
    "small",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3644,7 +5111,8 @@
   "use_case_tags": [
    "chat",
    "small",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3678,7 +5146,8 @@
   "tokenizer_id": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
   "use_case_tags": [
    "small",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3713,7 +5182,8 @@
   "use_case_tags": [
    "small",
    "fine-tuning",
-   "edge"
+   "edge",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3747,7 +5217,8 @@
   "tokenizer_id": "HuggingFaceTB/SmolLM2-360M-Instruct",
   "use_case_tags": [
    "small",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3782,7 +5253,8 @@
   "use_case_tags": [
    "chat",
    "fine-tuning",
-   "large"
+   "large",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3817,7 +5289,8 @@
   "use_case_tags": [
    "small",
    "fine-tuning",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3852,7 +5325,8 @@
   "use_case_tags": [
    "chat",
    "fine-tuning",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3886,7 +5360,8 @@
   "tokenizer_id": "mistralai/Mistral-Nemo-Instruct-2407",
   "use_case_tags": [
    "chat",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3920,7 +5395,8 @@
   "tokenizer_id": "mistralai/Ministral-8B-Instruct-2410",
   "use_case_tags": [
    "chat",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3955,7 +5431,8 @@
   "use_case_tags": [
    "chat",
    "fine-tuning",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -3990,7 +5467,8 @@
   "use_case_tags": [
    "small",
    "fine-tuning",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -4025,7 +5503,8 @@
   "use_case_tags": [
    "chat",
    "tool-use",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -4059,7 +5538,8 @@
   "tokenizer_id": "01-ai/Yi-1.5-9B-Chat",
   "use_case_tags": [
    "chat",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -4094,7 +5574,8 @@
   "use_case_tags": [
    "chat",
    "fine-tuning",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -4128,7 +5609,8 @@
   "tokenizer_id": "HuggingFaceH4/zephyr-7b-beta",
   "use_case_tags": [
    "chat",
-   "fine-tuning"
+   "fine-tuning",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -4164,7 +5646,8 @@
    "vision",
    "multimodal",
    "fine-tuning",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -4200,7 +5683,8 @@
    "vision",
    "multimodal",
    "fine-tuning",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -4235,7 +5719,8 @@
   "use_case_tags": [
    "finetune",
    "4-bit",
-   "unsloth"
+   "unsloth",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -4271,7 +5756,8 @@
    "finetune",
    "4-bit",
    "unsloth",
-   "code"
+   "code",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -4306,7 +5792,8 @@
   "use_case_tags": [
    "finetune",
    "4-bit",
-   "unsloth"
+   "unsloth",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -4341,7 +5828,8 @@
   "use_case_tags": [
    "large",
    "fine-tuning",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -4376,7 +5864,8 @@
   "use_case_tags": [
    "large",
    "fine-tuning",
-   "unverified"
+   "unverified",
+   "legacy"
   ],
   "benchmark_hint": "medium",
   "format": "safetensors",
@@ -4388,39 +5877,6 @@
   ],
   "gated": false,
   "approx_download_gb": 145.0,
-  "explicit_risks": []
- },
- {
-  "model_id": "RedHatAI/Qwen3-30B-A3B-quantized.w4a16",
-  "name": "Qwen3 30B-A3B INT4 (Sytra Helix SafeTensors)",
-  "param_count": 30519328768,
-  "architecture": "Qwen3MoeForCausalLM",
-  "dtype": "bfloat16",
-  "moe_active_params": 3300000000,
-  "license": "apache-2.0",
-  "default_target_modules": [
-   "q_proj",
-   "k_proj",
-   "v_proj",
-   "o_proj",
-   "gate_proj",
-   "up_proj",
-   "down_proj"
-  ],
-  "tokenizer_id": "RedHatAI/Qwen3-30B-A3B-quantized.w4a16",
-  "use_case_tags": [
-   "moe",
-   "reasoning",
-   "coding"
-  ],
-  "benchmark_hint": "medium",
-  "format": "safetensors",
-  "downloadable": true,
-  "workflows": [
-   "inference"
-  ],
-  "gated": false,
-  "approx_download_gb": 15.6,
   "explicit_risks": []
  }
 ]

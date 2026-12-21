@@ -526,6 +526,229 @@ for mid, name, params, arch, tags, gb in extra_st:
         entry(mid, name, params, arch, tags, license=lic, gated=gated, approx_gb=gb)
     )
 
+# Recent Hugging Face releases verified on 2026-12-21. GGUF sizes use the
+# repository's default selected quantization (including projector when present).
+# Keep older contracts available for existing training recipes and exact ID searches.
+recent_models = [
+    # 2026-12-03
+    entry("Qwen/Qwen4-35B-A3B", "Qwen4 35B A3B", 56823261843, "Qwen4MoeForConditionalGeneration",
+          ["moe","coding","reasoning","multimodal"], license="apache-2.0", format="safetensors",
+          approx_gb=113.65, workflows=["inference"], moe_active=3000000000,
+          tokenizer_id="Qwen/Qwen4-35B-A3B", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-12-03
+    entry("unsloth/Qwen4-35B-A3B-GGUF", "Qwen4 35B A3B GGUF", 56376690560, "qwen4exp",
+          ["moe","coding","reasoning","multimodal"], license="apache-2.0", format="gguf",
+          approx_gb=36.1, workflows=["inference"], moe_active=3000000000,
+          tokenizer_id="Qwen/Qwen4-35B-A3B", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-12-10
+    entry("meta-models/Muse-Glimmer-1.5-30B", "Muse Glimmer 1.5 30B", 29776626688, "MuseGlimmerForConditionalGeneration",
+          ["chat","multimodal","reasoning"], license="apache-2.0", format="safetensors",
+          approx_gb=59.55, workflows=["inference"],
+          tokenizer_id="meta-models/Muse-Glimmer-1.5-30B", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-12-10
+    entry("meta-models/Muse-Glimmer-1.5-30B-GGUF", "Muse Glimmer 1.5 30B GGUF", 27854794240, "muse-glimmer",
+          ["chat","multimodal","reasoning"], license="apache-2.0", format="gguf",
+          approx_gb=17.4, workflows=["inference"],
+          tokenizer_id="meta-models/Muse-Glimmer-1.5-30B", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-12-15
+    entry("Walkowicz/kairos-archeion-1.0-moe-13b", "Kairos Archeion 1.0 MoE 13B", 13076336712, "k2-horizon",
+          ["moe","coding","database","kairos"], license="apache-2.0", format="gguf",
+          approx_gb=8.05, workflows=["inference"], moe_active=9000000000,
+          tokenizer_id="Walkowicz/kairos-archeion-1.0-moe-13b", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-11-26
+    entry("Walkowicz/kairos-sophia-3.0-moe-26b", "Kairos Sophia 3.0 MoE 26B", 26070385152, "inkling2_loop",
+          ["moe","coding","multimodal","kairos"], license="apache-2.0", format="gguf",
+          approx_gb=20.55, workflows=["inference"],
+          tokenizer_id="Walkowicz/kairos-sophia-3.0-moe-26b", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-12-16
+    entry("Walkowicz/kairos-sotos-3.5-1.7b", "Kairos Sotos 3.5 1.7B", 1728801600, "lfm3",
+          ["small","chat","kairos"], license="other", format="gguf",
+          approx_gb=1.06, workflows=["inference"],
+          tokenizer_id="Walkowicz/kairos-sotos-3.5-1.7b", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-11-25
+    entry("Walkowicz/kairos-sophron-3.0-4b", "Kairos Sophron 3.0 4B", 3975229440, "dory",
+          ["small","coding","kairos"], license="other", format="gguf",
+          approx_gb=2.84, workflows=["inference"],
+          tokenizer_id="Walkowicz/kairos-sophron-3.0-4b", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-12-07
+    entry("Walkowicz/kairos-phronesis-2.0-maxi", "Kairos Phronesis 2.0 Maxi", 8999178240, "k2-horizon",
+          ["reasoning","kairos"], license="apache-2.0", format="gguf",
+          approx_gb=6.47, workflows=["inference"],
+          tokenizer_id="Walkowicz/kairos-phronesis-2.0-maxi", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-12-02
+    entry("Walkowicz/kairos-phronesis-2.0-mini", "Kairos Phronesis 2.0 Mini", 1728801600, "lfm3",
+          ["small","reasoning","kairos"], license="apache-2.0", format="gguf",
+          approx_gb=1.64, workflows=["inference"],
+          tokenizer_id="Walkowicz/kairos-phronesis-2.0-mini", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-12-02
+    entry("Walkowicz/kairos-phronesis-2.0-nano", "Kairos Phronesis 2.0 Nano", 1078285824, "k2-horizon",
+          ["small","reasoning","kairos"], license="apache-2.0", format="gguf",
+          approx_gb=0.78, workflows=["inference"],
+          tokenizer_id="Walkowicz/kairos-phronesis-2.0-nano", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-12-18
+    entry("nvidia/Nemotron-Labs-Cascade-3-30B-A3B", "Nemotron Labs Cascade 3 30B A3B", 31577937344, "NemotronHForCausalLM",
+          ["moe","reasoning","coding"], license="other", format="safetensors",
+          approx_gb=63.16, workflows=["inference"], moe_active=3000000000,
+          tokenizer_id="nvidia/Nemotron-Labs-Cascade-3-30B-A3B", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-12-08
+    entry("Nanbeige/Nanbeige4.3-3B", "Nanbeige 4.3 3B", 4169800704, "NanbeigeForCausalLM",
+          ["small","chat","reasoning"], license="apache-2.0", format="safetensors",
+          approx_gb=8.34, workflows=["inference"],
+          tokenizer_id="Nanbeige/Nanbeige4.3-3B", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-11-18
+    entry("openbmb/MiniCPM5-15B-A2.5B", "MiniCPM5 15B A2.5B", 15002556640, "MiniCPM5MoEForCausalLM",
+          ["moe","chat"], license="apache-2.0", format="safetensors",
+          approx_gb=30.01, workflows=["inference"], moe_active=2500000000,
+          tokenizer_id="openbmb/MiniCPM5-15B-A2.5B", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-10-23
+    entry("LiquidAI/LFM3-1.7B", "LFM3 1.7B", 1728801536, "Lfm3ForCausalLM",
+          ["small","chat"], license="other", format="safetensors",
+          approx_gb=3.46, workflows=["inference"],
+          tokenizer_id="LiquidAI/LFM3-1.7B", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-10-12
+    entry("LiquidAI/LFM2.5-24B-A2B", "LFM2.5 24B A2B", 23971585280, "Lfm2MoeForCausalLM",
+          ["moe","chat"], license="other", format="safetensors",
+          approx_gb=47.94, workflows=["inference"], moe_active=2000000000,
+          tokenizer_id="LiquidAI/LFM2.5-24B-A2B", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-05-28
+    entry("LiquidAI/LFM2.5-8B-A1B", "LFM2.5 8B A1B", 8467856832, "Lfm2MoeForCausalLM",
+          ["moe","chat"], license="other", format="safetensors",
+          approx_gb=16.94, workflows=["inference"], moe_active=1000000000,
+          tokenizer_id="LiquidAI/LFM2.5-8B-A1B", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-01-06
+    entry("LiquidAI/LFM2.5-1.2B-Instruct", "LFM2.5 1.2B Instruct", 1170340608, "Lfm2ForCausalLM",
+          ["small","chat"], license="other", format="safetensors",
+          approx_gb=2.34, workflows=["inference"],
+          tokenizer_id="LiquidAI/LFM2.5-1.2B-Instruct", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-11-06
+    entry("NousResearch/Arete-27B", "Arete 27B", 27356728560, "Qwen3_5ForConditionalGeneration",
+          ["reasoning","chat"], license="apache-2.0", format="safetensors",
+          approx_gb=54.71, workflows=["inference"],
+          tokenizer_id="NousResearch/Arete-27B", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-06-22
+    entry("Qwen/Qwen-AgentWorld-35B-A3B", "Qwen AgentWorld 35B A3B", 34660610688, "Qwen3_5MoeForConditionalGeneration",
+          ["moe","agent","coding"], license="apache-2.0", format="safetensors",
+          approx_gb=69.32, workflows=["inference"], moe_active=3000000000,
+          tokenizer_id="Qwen/Qwen-AgentWorld-35B-A3B", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-08-19
+    entry("ornith-ai/Ornith-1.5-9B-GGUF", "Ornith 1.5 9B GGUF", 9197093888, "qwen35",
+          ["chat","coding","multimodal"], license="mit", format="gguf",
+          approx_gb=6.71, workflows=["inference"],
+          tokenizer_id="ornith-ai/Ornith-1.5-9B-GGUF", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-08-18
+    entry("ornith-ai/Ornith-1.5-35B-A3B-GGUF", "Ornith 1.5 35B A3B GGUF", 35505251456, "qwen35moe",
+          ["moe","coding","multimodal"], license="mit", format="gguf",
+          approx_gb=22.62, workflows=["inference"], moe_active=3000000000,
+          tokenizer_id="ornith-ai/Ornith-1.5-35B-A3B-GGUF", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-01-30
+    entry("Qwen/Qwen3-Coder-Next", "Qwen3 Coder Next", 79674391296, "Qwen3NextForCausalLM",
+          ["moe","coding","agent"], license="apache-2.0", format="safetensors",
+          approx_gb=159.35, workflows=["inference"], moe_active=3000000000,
+          tokenizer_id="Qwen/Qwen3-Coder-Next", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-01-19
+    entry("zai-org/GLM-4.7-Flash", "GLM 4.7 Flash", 31221488576, "Glm4MoeLiteForCausalLM",
+          ["moe","coding","reasoning"], license="mit", format="safetensors",
+          approx_gb=62.44, workflows=["inference"], moe_active=3000000000,
+          tokenizer_id="zai-org/GLM-4.7-Flash", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-01-20
+    entry("unsloth/GLM-4.7-Flash-GGUF", "GLM 4.7 Flash GGUF", 29943393920, "deepseek2",
+          ["moe","coding","reasoning"], license="mit", format="gguf",
+          approx_gb=18.31, workflows=["inference"], moe_active=3000000000,
+          tokenizer_id="zai-org/GLM-4.7-Flash", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-04-22
+    entry("deepseek-ai/DeepSeek-V4-Flash", "DeepSeek V4 Flash", 290944616402, "DeepseekV4ForCausalLM",
+          ["moe","frontier","coding","reasoning"], license="mit", format="safetensors",
+          approx_gb=159.62, dtype="mixed", workflows=["inference"],
+          tokenizer_id="deepseek-ai/DeepSeek-V4-Flash", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-08-25
+    entry("zai-org/GLM-5.3", "GLM 5.3", 753329940480, "GlmMoeDsaForCausalLM",
+          ["moe","frontier","coding","reasoning"], license="other", format="safetensors",
+          approx_gb=755.63, dtype="float8_e4m3fn", workflows=["inference"],
+          tokenizer_id="zai-org/GLM-5.3", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-04-09
+    entry("MiniMaxAI/MiniMax-M2.7", "MiniMax M2.7", 228689764864, "MiniMaxM2ForCausalLM",
+          ["moe","frontier","coding","agent"], license="other", format="safetensors",
+          approx_gb=230.13, dtype="float8_e4m3fn", workflows=["inference"],
+          tokenizer_id="MiniMaxAI/MiniMax-M2.7", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2025-12-01
+    entry("deepseek-ai/DeepSeek-V3.2", "DeepSeek V3.2", 685355329792, "DeepseekV32ForCausalLM",
+          ["moe","frontier","reasoning"], license="mit", format="safetensors",
+          approx_gb=689.48, dtype="float8_e4m3fn", workflows=["inference"],
+          tokenizer_id="deepseek-ai/DeepSeek-V3.2", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2025-11-04
+    entry("moonshotai/Kimi-K2-Thinking", "Kimi K2 Thinking", 1026408240256, "DeepseekV3ForCausalLM",
+          ["moe","frontier","reasoning"], license="other", format="safetensors",
+          approx_gb=594.23, dtype="mixed", workflows=["inference"],
+          tokenizer_id="moonshotai/Kimi-K2-Thinking", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+]
+recent_models += [
+    # 2026-03-01
+    entry("unsloth/Qwen3.5-0.8B-GGUF", "Qwen3.5 0.8B GGUF", 752393024, "qwen35",
+          ["small","chat","multimodal"], license="apache-2.0", format="gguf",
+          approx_gb=0.74, workflows=["inference"],
+          tokenizer_id="Qwen/Qwen3.5-0.8B", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-02-28
+    entry("unsloth/Qwen3.5-2B-GGUF", "Qwen3.5 2B GGUF", 1881825088, "qwen35",
+          ["small","chat","multimodal"], license="apache-2.0", format="gguf",
+          approx_gb=1.95, workflows=["inference"],
+          tokenizer_id="Qwen/Qwen3.5-2B", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-03-02
+    entry("unsloth/Qwen3.5-4B-GGUF", "Qwen3.5 4B GGUF", 4205751296, "qwen35",
+          ["small","chat","multimodal"], license="apache-2.0", format="gguf",
+          approx_gb=3.42, workflows=["inference"],
+          tokenizer_id="Qwen/Qwen3.5-4B", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-02-28
+    entry("unsloth/Qwen3.5-9B-GGUF", "Qwen3.5 9B GGUF", 8953803264, "qwen35",
+          ["chat","coding","multimodal"], license="apache-2.0", format="gguf",
+          approx_gb=6.6, workflows=["inference"],
+          tokenizer_id="Qwen/Qwen3.5-9B", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-02-24
+    entry("unsloth/Qwen3.5-35B-A3B-GGUF", "Qwen3.5 35B A3B GGUF", 34660610688, "qwen35moe",
+          ["moe","coding","multimodal"], license="apache-2.0", format="gguf",
+          approx_gb=22.92, workflows=["inference"], moe_active=3000000000,
+          tokenizer_id="Qwen/Qwen3.5-35B-A3B", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-10-24
+    entry("LiquidAI/LFM3-1.7B-GGUF", "LFM3 1.7B GGUF", 1728801600, "lfm3",
+          ["small","chat"], license="other", format="gguf",
+          approx_gb=1.1, workflows=["inference"],
+          tokenizer_id="LiquidAI/LFM3-1.7B", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-05-01
+    entry("google/gemma-4-E4B-it-qat-q4_0-gguf", "Gemma 4 E4B QAT GGUF", 7463013674, "gemma4",
+          ["small","chat","multimodal"], license="apache-2.0", format="gguf",
+          approx_gb=6.15, workflows=["inference"],
+          tokenizer_id="google/gemma-4-E4B-it", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-06-05
+    entry("google/gemma-4-12B-it-qat-q4_0-gguf", "Gemma 4 12B QAT GGUF", 11907350576, "gemma4",
+          ["chat","multimodal"], license="apache-2.0", format="gguf",
+          approx_gb=7.15, workflows=["inference"],
+          tokenizer_id="google/gemma-4-12B-it", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2026-05-01
+    entry("google/gemma-4-26B-A4B-it-qat-q4_0-gguf", "Gemma 4 26B A4B QAT GGUF", 25233142046, "gemma4",
+          ["moe","chat","multimodal"], license="apache-2.0", format="gguf",
+          approx_gb=15.64, workflows=["inference"], moe_active=4000000000,
+          tokenizer_id="google/gemma-4-26B-A4B-it", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+    # 2025-11-28
+    entry("mistralai/Devstral-Small-2-24B-Instruct-2512", "Devstral Small 2 24B", 24011361280, "Mistral3ForConditionalGeneration",
+          ["coding","agent"], license="apache-2.0", format="safetensors",
+          approx_gb=48.02, workflows=["inference"],
+          tokenizer_id="mistralai/Devstral-Small-2-24B-Instruct-2512", risks=["Requires a compatible vLLM release and sufficient accelerator/RAM memory."]),
+    # 2026-06-12
+    entry("unsloth/Kimi-K2.7-Code-GGUF", "Kimi K2.7 Code GGUF", 1026408232448, "deepseek2",
+          ["moe","coding","large"], license="other", format="gguf",
+          workflows=["inference"],
+          tokenizer_id="unsloth/Kimi-K2.7-Code-GGUF", risks=["Requires llama.cpp with support for this GGUF architecture."]),
+]
+recent_existing = {"Qwen/Qwen3.5-9B-Base", "Qwen/Qwen3.5-9B", "Qwen/Qwen3.8-27B"}
+for model in recent_models:
+    if model["format"] == "safetensors":
+        model["use_case_tags"].append("vllm")
+for model in models:
+    if model["model_id"] not in recent_existing:
+        model["use_case_tags"].append("legacy")
+models = recent_models + [m for m in models if m["model_id"] in recent_existing] + [
+    m for m in models if m["model_id"] not in recent_existing
+]
+
 # Dedup preserve order
 uniq = []
 seen = set()

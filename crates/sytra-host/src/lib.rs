@@ -25,6 +25,7 @@ pub mod transcript;
 pub mod validate;
 pub mod voice;
 pub mod workspace;
+pub mod agent_runtime;
 pub mod xet_safety;
 
 pub use backend_resolver::BackendResolver;
@@ -43,9 +44,7 @@ pub use resource_guard::{ResourceError, ResourceGuard};
 pub use run_archive::{RunArchive, RunSummary};
 pub use serve::ChatServer;
 pub use validate::{validate_before_spawn, ValidationError};
-pub use voice::{
-    VoiceAudioResponse, VoiceRuntimeStatus, VoiceService, VoiceTranscriptResponse,
-};
+pub use voice::{VoiceRuntimeStatus, VoiceService, VoiceTranscriptResponse};
 pub use workspace::{
     default_user_workspace, ensure_runner_deployed, find_project_root, python_executable,
     resolve_workspace,

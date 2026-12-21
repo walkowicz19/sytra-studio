@@ -27,6 +27,8 @@
   let modelAllowUnverified = $state(false)
   let inferencePlan = $state<Record<string, unknown> | null>(null)
   let planning = $state(false)
+  let provisioningRuntime = $state(false)
+  let runtimeMessage = $state('')
   let settingsPath = $state('')
   let modelContext = $state<number | undefined>(undefined)
   let modelTemperature = $state<number | undefined>(undefined)
@@ -159,7 +161,7 @@
       inferencePlan = await api.planInference(serveModelPath.trim(), undefined, exportRuntimes, modelAllowUnverified)
       const compatible = inferencePlan.compatible === true
       serverState = compatible ? 'idle' : 'error'
-      const reasons = Array.isArray(inferencePlan.reasons) ? inferencePlan.reasons.join(' ') : ''
+      const reasons = Array.isArray(inferencePlan.reasons) ? inferencePlan.reasons.join(' ') : String(inferencePlan.error ?? '')
       serverMessage = compatible ? t('models.planCompatible') : `${t('models.planRejected')} ${reasons}`
     } catch (e) {
       serverState = 'error'
@@ -191,6 +193,20 @@
       if (attempt !== serveAttempt) return
       serverState = 'error'
       serverMessage = String(e)
+    }
+  }
+
+  async function provisionRuntime() {
+    provisioningRuntime = true
+    runtimeMessage = t('models.runtimeInstalling')
+    try {
+      await api.provisionLlamaRuntime()
+      runtimeMessage = t('models.runtimeInstalled')
+      inferencePlan = null
+    } catch (e) {
+      runtimeMessage = String(e)
+    } finally {
+      provisioningRuntime = false
     }
   }
 
@@ -325,6 +341,7 @@
   const filtered = $derived(
     usableCatalog
       .filter(c => {
+        if (c.tags.includes('legacy') && !catalogQuery.trim() && filterTag !== 'legacy') return false
         if (filterTag === 'all') return true
         if (filterTag === 'fits-pc') return fitsVRAM(c) !== 'large'
         if (filterTag === 'recommended') return Boolean(c.recommended)
@@ -449,6 +466,9 @@
     }
 
     if (vramGb > 0 && entry.size_gb <= gpuCeiling) return 'yes'
+    if (entry.tags.includes('vllm')) {
+      return vramGb > 0 && entry.size_gb <= hybridCeiling ? 'streaming' : 'large'
+    }
     const est4BitGb = entry.size_gb * 0.30
     if (entry.size_gb <= hybridCeiling || (ramGb > 0 && est4BitGb <= hybridCeiling)) {
       return 'streaming'
@@ -611,7 +631,7 @@
           id="start-model-server"
           class="btn btn-primary"
           onclick={startServer}
-          disabled={!serveModelPath.trim() || serverState === 'starting'}
+          disabled={!serveModelPath.trim() || serverState === 'starting' || provisioningRuntime}
         >
           <i class="bi bi-play-fill"></i>
           {serverState === 'starting' ? 'Starting…' : 'Start model'}
@@ -621,6 +641,12 @@
             <i class="bi bi-stop-fill"></i> Stop
           </button>
         {/if}
+      </div>
+      <div class="serving-row">
+        <button class="btn btn-secondary btn-sm" onclick={provisionRuntime} disabled={provisioningRuntime || serverState === 'starting' || serverState === 'running'}>
+          <i class="bi bi-arrow-repeat"></i> {t('models.updateRuntime')}
+        </button>
+        {#if runtimeMessage}<span class="serving-copy runtime-message" role="status">{runtimeMessage}</span>{/if}
       </div>
 
       {#if inferencePlan}
@@ -645,6 +671,7 @@
             <div class="plan-row">
               <span>Peak GPU memory: {String(estimates.peak_vram_mb ?? '—')} MB</span>
               <span>Peak RAM: {String(estimates.peak_ram_mb ?? '—')} MB</span>
+              {#if estimates.moe_cache_mb}<span>GPU expert cache: {String(estimates.moe_cache_mb)} MB</span>{/if}
             </div>
           {/if}
         </div>
@@ -674,9 +701,13 @@
           <div class="quant-select-group">
             <label for="quant-select-hdr" class="quant-select-label"><i class="bi bi-sliders"></i> {t('models.precisionQuant')}</label>
             <select id="quant-select-hdr" class="select select-sm quant-dropdown" bind:value={selectedQuant}>
-              <option value="auto">Auto (Best for {vramGb} GB VRAM)</option>
+              <option value="auto">Auto (balanced available quantization)</option>
               <option value="Q4_K_M">Q4_K_M (Balanced 4-bit - Recommended)</option>
               <option value="Q5_K_M">Q5_K_M (High Precision 5-bit)</option>
+              <option value="Q4_K">Q4_K (4-bit)</option>
+              <option value="IQ4_XS">IQ4_XS (Compact 4-bit)</option>
+              <option value="UD-Q3_K_XL">UD-Q3_K_XL (Compact 3-bit)</option>
+              <option value="UD-IQ1_M">UD-IQ1_M (Very low memory)</option>
               <option value="Q8_0">Q8_0 (8-bit High Quality)</option>
               <option value="FP16">FP16 / BF16 (Full Unquantized Weights)</option>
             </select>
@@ -707,14 +738,14 @@
         <button
           class="btn btn-secondary"
           onclick={() => inspectPlan(false)}
-          disabled={!serveModelPath.trim() || planning}
+          disabled={!serveModelPath.trim() || planning || provisioningRuntime}
         >
           <i class="bi bi-clipboard-data"></i> {planning ? '…' : t('models.inspectPlan')}
         </button>
         <button
           class="btn btn-secondary"
           onclick={() => inspectPlan(true)}
-          disabled={!serveModelPath.trim() || planning}
+          disabled={!serveModelPath.trim() || planning || provisioningRuntime}
         >
           <i class="bi bi-box-arrow-up"></i> {t('models.exportRuntimes')}
         </button>
@@ -722,7 +753,7 @@
           id="start-model-server"
           class="btn btn-primary"
           onclick={startServer}
-          disabled={!serveModelPath.trim() || serverState === 'starting'}
+          disabled={!serveModelPath.trim() || serverState === 'starting' || provisioningRuntime}
         >
           <i class="bi bi-play-fill"></i>
           {serverState === 'starting' ? t('models.serverStarting') : t('models.startServer')}
@@ -734,6 +765,12 @@
         >
           <i class="bi bi-stop-fill"></i> {t('models.stopServer')}
         </button>
+      </div>
+      <div class="serving-row">
+        <button class="btn btn-secondary btn-sm" onclick={provisionRuntime} disabled={provisioningRuntime || serverState === 'starting' || serverState === 'running'}>
+          <i class="bi bi-arrow-repeat"></i> {t('models.updateRuntime')}
+        </button>
+        {#if runtimeMessage}<span class="serving-copy runtime-message" role="status">{runtimeMessage}</span>{/if}
       </div>
       <details class="model-preferences">
         <summary>Per-model inference settings</summary>
@@ -819,7 +856,7 @@
             <span>{String(estimates.quantization ?? '')}</span>
             {#if totalB}<span>Total: {totalB}{activeB ? ` · Active: ${activeB}/tok` : ''}</span>{/if}
             {#if estimates.is_moe}<span class="badge badge-amber">MoE</span>{/if}
-            {#if moeCapacity.known}
+            {#if helix && moeCapacity.known}
               <span class="badge badge-neutral">Host ceiling: ~{moeCapacity.maxHybrid4BitB}B memory · {moeCapacity.helixMaxTierLabel}</span>
             {/if}
           </div>
@@ -827,6 +864,7 @@
             <span>{t('models.gpuLayers')}: {String(estimates.gpu_layers ?? '—')}</span>
             <span>{t('models.peakVram')}: {String(estimates.peak_vram_mb ?? '—')} MB</span>
             <span>{t('models.peakRam')}: {String(estimates.peak_ram_mb ?? '—')} MB</span>
+            {#if estimates.moe_cache_mb}<span>GPU expert cache: {String(estimates.moe_cache_mb)} MB</span>{/if}
           </div>
           {#if helix}
             <div class="plan-row">
@@ -1372,12 +1410,18 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+    min-width: 0;
   }
   .serving-copy {
     margin: 0;
     color: var(--color-text-muted);
     font-size: 0.82rem;
     line-height: 1.5;
+  }
+  .runtime-message {
+    flex: 1 1 200px;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .serving-row {
     display: flex;
@@ -1394,6 +1438,7 @@
     border-top: 1px solid var(--color-border);
   }
   .native-index-label {
+    flex: 1 0 100%;
     color: var(--color-text);
     font-size: 0.8rem;
     font-weight: 600;
@@ -1415,17 +1460,39 @@
     cursor: pointer;
   }
   .native-index-hint {
-    flex: 1 1 260px;
+    flex: 1 0 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
     color: var(--color-text-muted);
     font-size: 0.72rem;
     line-height: 1.4;
   }
   .serving-path {
-    flex: 1 1 320px;
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  .native-index-row .select {
+    flex: 1 1 220px;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .serving-row .btn, .native-index-row .btn, .serving-section .btn {
+    max-width: 100%;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  .native-unverified-toggle {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
   .server-status {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: var(--space-2);
     border: 1px solid var(--color-border);
     background: var(--color-surface-raised);
@@ -1433,6 +1500,11 @@
     padding: 8px 10px;
     color: var(--color-text-muted);
     font-size: 0.78rem;
+  }
+  .server-status span {
+    flex: 1 1 180px;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .server-status code {
     margin-left: auto;

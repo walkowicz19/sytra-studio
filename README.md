@@ -2,7 +2,7 @@
 
 Local, hardware-aware desktop studio and Model Context Protocol (MCP) server for discovering, indexing, fine-tuning, merging, chatting with, and serving local LLMs & Mixture-of-Experts (MoE) checkpoints.
 
-**1.3.0 Documentation:**
+**1.3.1 Documentation:**
 [Release Notes](docs/releases/1.3.1.md) · [Migration Guide](docs/releases/1.3.0.md) ·
 [MoE Builder Verification](docs/MOE_BUILDER_VERIFICATION.md) ·
 [Helix Training Benchmark & Kernels](docs/HELIX_TRAINING_BENCHMARK.md) ·
@@ -11,17 +11,29 @@ Local, hardware-aware desktop studio and Model Context Protocol (MCP) server for
 
 ---
 
-## Interface & Highlights (1.3.0)
+## Interface & Highlights (1.3.1)
 
-| Models & Sytra-Helix 30B+ MoE Serving | Chat Workspace, Lil Sytra, Charts & Voice |
+Screenshots show the current Sytra Studio interface with demonstration data.
+
+| Model Hub & Architecture-Aware MoE Serving | Chat Workspace, Lil Sytra, Charts & Voice |
 |---|---|
-| ![Models Hub serving a 30.5B MoE checkpoint via Sytra-Helix](docs/assets/ui-models-helix.png) | ![Chat workspace with Lil Sytra, interactive charts, KPIs, skills, and voice controls](docs/assets/ui-chat-lilsytra.png) |
-| **Native MoE Indexing & Verification:** `Build expert index`, `Generate Oracle`, `Allow unverified checkpoint`, per-model settings, and hardware ceiling badges. | **Intelligent Chat UI:** Minimalistic borderless assistant stream, interactive JSON/KPI charts, `@skill` injection, Lil Sytra custom agents, Kokoro-82M & Live Voice, and Auto-Watch briefings. |
+| ![Model Hub with verified local serving and native MoE index controls](docs/assets/ui-models-helix.png) | ![Chat workspace with Lil Sytra, interactive charts, KPIs, skills, and voice controls](docs/assets/ui-chat-lilsytra.png) |
+| **Native MoE Indexing & Verification:** `Build expert index`, `Generate Oracle`, `Allow unverified checkpoint`, per-model settings, and hardware ceiling badges. | **Intelligent Chat UI:** Minimalistic borderless assistant stream, interactive JSON/KPI charts, `@skill` injection, Lil Sytra custom agents, Whisper & Live Voice, and Auto-Watch briefings. |
 
 | Helix Layer-Streamed MoE Training | Settings, Visual Customizer & Zero-NPM MCP |
 |---|---|
 | ![Train view configured with Sytra-Helix layer-streamed MoE backend](docs/assets/ui-train-helix.png) | ![Settings view with Visual Studio customizer, memory limits, and MCP Integration](docs/assets/ui-settings-mcp.png) |
 | **Sytra-Helix SFT:** Layer-streamed LoRA/QLoRA across `mixtral`, `qwen2_moe`, `qwen3_moe`, `deepseek_v2`, and `deepseek_v3` with 4/8-bit `bitsandbytes` reuse & Triton kernels. | **Zero-NPM Setup & Synced Prefs:** One-click MCP configuration (`Claude Desktop`, `Claude Code`, `Cursor`, `Codex`, `VS Code`, `Antigravity`) and persistent VRAM/KV defaults. |
+
+| Agent Studio & Dedicated Computers | Local Live Voice |
+|---|---|
+| ![Agent Studio with dedicated desktop and scheduled routine settings](docs/assets/ui-agent-studio.png) | ![Chat with the local Whisper Live Voice panel](docs/assets/ui-live-voice.png) |
+| Per-agent desktop, persistent workspace, routine scheduling, and computer controls. | Multilingual faster-whisper-base, partial transcription, hands-free interaction, and interruption. |
+
+| Updated Model Catalog | Dataset Fabric |
+|---|---|
+| ![Updated Model Hub catalog with recent models](docs/assets/ui-model-catalog.png) | ![Dataset Fabric controls](docs/assets/ui-dataset-fabric.png) |
+| Recent Hugging Face models and architecture-aware inference planning. | Local dataset merging, curation, native token counting and train/validation splits. |
 
 ---
 
@@ -29,16 +41,16 @@ Local, hardware-aware desktop studio and Model Context Protocol (MCP) server for
 
 - **Sytra-Helix MoE Engine (`sytra-engine`):** Native Rust + CUDA driver (`nvcuda.dll`) + CPU SIMD (`sytra_moe`) inference runtime supporting SafeTensors checkpoints from 7B to 744B+ parameters without loading all routed experts into VRAM. Includes warp-cooperative BF16 / INT4-G32 / INT4-G128 CUDA kernels, scratch buffer pooling, automatic LRU VRAM eviction under pressure, and OpenAI (`/v1/chat/completions`, `/v1/completions`) + Anthropic (`/v1/messages`) HTTP APIs on `127.0.0.1:8080`.
 - **Chat, Lil Sytra Agents, Skills & Voice:**
-  - **Lil Sytra & Custom Agents:** Configure personas, per-agent workspace folders, routines, and avatar companions in Chat. Agent workspaces are local directories on the host. Web Search uses the Wikimedia Action API for Wikipedia results by default. Set `BRAVE_SEARCH_API_KEY` in the Studio and inference server process environments to enable [Brave Search](https://api-dashboard.search.brave.com/documentation/quickstart) across the web. The optional Deno sandbox runs without network access. Local scheduled routines use a timer in the open Chat tab.
-  - **Cloud Agent:** The separate Eve project runs Chromium browser tasks in Vercel Sandbox and includes an opt-in example for cloud scheduling. [Cloud Agent setup](cloud-agent/README.md).
+  - **Lil Sytra & Custom Agents:** Configure personas, per-agent workspace folders, routines, and avatar companions in Chat. Agent workspaces are local directories on the host. Web Search uses the Wikimedia Action API for Wikipedia results by default. Set `BRAVE_SEARCH_API_KEY` in the Studio and inference server process environments to enable [Brave Search](https://api-dashboard.search.brave.com/documentation/quickstart) across the web. The optional Deno sandbox runs without network access. Saved routines run in a persistent local agent service, including while Chat and Studio are closed. Configure an OpenAI-compatible model endpoint and optionally enable Windows login startup in Agent Studio.
+  - **Computer Use:** Choose a dedicated persistent Linux desktop per agent (Docker Desktop required, builds on first use) or the physical PC with explicit permission. Native capture and bounded action batches support vision models and direct voice commands. Physical PC automation requires an interactive desktop session.
   - **Workspace & User `@skill` Injection:** Autocomplete local `SKILL.md` skills and pair them with multi-server `mcp_config.json` registries, bounded tool-argument repair, and fail-closed `DenoSandbox` JS isolation.
   - **Interactive Rich Blocks & Telemetry:** Automatically renders markdown tables, structured `json` / `kpi` fences into interactive Bar/Line/Area/Pie SVG charts and KPI strips, alongside `tk/s` and token context pills.
-  - **Voice Dictation, Kokoro-82M & Live Voice:** Real-time Whisper speech-to-text, local Kokoro-82M neural TTS playback, hands-free **Live Voice**, and scheduled **Auto-Watch** proactive briefings.
+  - **Voice Dictation, Whisper & Live Voice:** Continuous local multilingual faster-whisper-base transcription with partial results, speech detection, local OS speech synthesis, and interruption during replies. Auto-Watch briefings are available in Chat.
   - **Auto-Route & Lightweight Undo:** Deterministic task routing, 75%/85% auto-compaction, and a hover **"Undo changes"** checkpoint rollback button that restores conversation + workspace deltas cleanly.
 - **Layer-Streamed Fine-Tuning (`Helix SFT`):** Helix streams frozen weights by layer for SFT with LoRA or 4/8-bit QLoRA on `mixtral`, `qwen2_moe`, `qwen3_moe`, `deepseek_v2`, and `deepseek_v3`. It includes Triton NF4 and cross-entropy kernels, FlexAttention packing, memory-mapped token data, and paged AdamW. The standard backend also supports DPO, ORPO, CPO, and DoRA.
 - **Model Merger & MoE Builder:** SLERP, Linear, Task Arithmetic, TIES, DARE-TIES, DARE-Linear, Multi-SLERP, NuSLERP, Passthrough, and MoE Builder (`mergekit==0.0.5.1` with shared-expert fix in `sytra_runner.moe_exec`) with lineage preflight checks.
 - **Dataset Fabric & Resilient Downloads:** Multi-source curation (`sytra_dataset_merge`, `sytra_dataset_split`), native tokenizer length filtering, deduplication, 13-gram local decontamination, semantic review (`dataset_semantic.py`), and commit-pinned Hugging Face/Xet transfers with multi-range fallback and SHA-256 verification.
-- **Full MCP Parity (`35` Tools):** Everything from hardware planning, MoE indexing, oracle generation, and starting/stopping the `8080` inference server to training, merging, dataset curation, and chat skill/agent/voice inspection is exposed over standard MCP stdio (`sytra-mcp`).
+- **Full MCP Parity (`38` Tools):** Everything from hardware planning, MoE indexing, oracle generation, and starting/stopping the `8080` inference server to training, merging, dataset curation, and chat skill/agent/voice inspection is exposed over standard MCP stdio (`sytra-mcp`).
 
 ---
 
@@ -71,33 +83,11 @@ after the grouped checkpoint triggered a native access violation on Windows.
 
 ---
 
-## Cloud Agent Setup
-
-The [Eve companion project](cloud-agent/README.md) runs separately on Vercel.
-It uses an authenticated Eve client, Vercel AI Gateway for model calls, and
-Chromium in Vercel Sandbox for browser tasks. Desktop agent profiles and
-local Chat schedules stay in the Studio workspace.
-
-1. Link and deploy `cloud-agent/` as a separate Vercel project using Node 24.
-2. Enable AI Gateway in that project. The preview reached the agent service
-   successfully. AI Gateway required a payment card on the team account before
-   it would run a model turn.
-3. Set `SYTRA_CLOUD_BROWSER_ORIGINS` to the exact HTTPS origins the agent can
-   access. Interactive browser actions ask for approval.
-4. To enable the example recurring site check, configure
-   `SYTRA_CLOUD_ROUTINE_URL` and deploy the example schedule from the
-   [setup guide](cloud-agent/README.md#enable-a-recurring-check).
-
-The browser smoke test opened a TodoMVC demo, filled its input, and marked the
-new item complete inside the remote Chromium session. The one-time preview
-test left recurring schedules disabled.
-
----
-
 ## System Requirements
 
 - Windows 10/11 (WebView2), macOS, or Linux
-- Python 3.10+ and [`uv`](https://docs.astral.sh/uv/getting-started/installation/) on `PATH` (for isolated Python `train-env`, `merge-env`, and `voice-env` provisioning)
+- Python 3.10+ and [`uv`](https://docs.astral.sh/uv/getting-started/installation/) on `PATH` (for isolated Python `train-env`, `merge-env`, and `live-voice-env` provisioning)
+- Docker running locally for dedicated agent desktops. A reachable OpenAI-compatible model endpoint is required for unattended model-driven routines.
 - Dedicated GPU strongly recommended for training and GPU-accelerated inference (Windows CUDA for `sytra-engine` uses `nvcuda.dll` from the NVIDIA driver directly)
 - Sufficient disk space (NVMe SSD strongly recommended for cold-pass MoE streaming; spinning HDDs are bottlenecked by random seeks during initial expert caching)
 
@@ -298,12 +288,15 @@ You can also click **Install for detected clients** in **Settings -> MCP Integra
 | `sytra_dataset_merge` | **`inputs`**, **`output_dir`**, `weights`, `total_samples`, `shard_rows`, `curation`, `seed` | Merge and curate local JSONL/Parquet corpora inside the workspace |
 | `sytra_dataset_split` | **`input`**, **`output_dir`**, `validation_fraction`, `seed` | Deterministically split conversations into `train`/`val` without group leakage |
 
-#### Chat Skills, Agents & Voice (3)
+#### Chat Skills, Agents & Voice (6)
 | Tool | Key Arguments | Purpose |
 |---|---|---|
 | `list_chat_skills` | `—` | Discover local `SKILL.md` chat skills across workspace and user directories |
 | `list_chat_agents` | `—` | List configured chat agent profiles (`Lil Sytra` and custom agents) |
-| `get_voice_status` | `—` | Report Kokoro-82M / Whisper runtime readiness and available voices |
+| `get_voice_status` | `—` | Report local Whisper runtime and model readiness |
+| `agent_runtime_status` | `—` | Read background agent status and recent routine results |
+| `run_agent_routine` | **`agent_id`** | Queue a saved routine immediately |
+| `cancel_agent_routine` | **`agent_id`** | Cancel a pending or running routine |
 
 ---
 

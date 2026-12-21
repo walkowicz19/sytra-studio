@@ -28,6 +28,34 @@ fn hf_friendly_name(dir: &Path) -> Option<String> {
     None
 }
 
+fn auxiliary_model_file(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.contains("mmproj") || lower.contains("projector") || lower.starts_with("mtp-") || lower.starts_with("mtp_")
+        || lower.split(['.', '-', '_']).any(|part| {
+            matches!(part, "lora" | "dflash" | "dflash2" | "draft")
+        })
+}
+
+fn gguf_model_bytes(path: &Path) -> Option<u64> {
+    let stem = path.file_stem()?.to_str()?;
+    if let Some((prefix_and_part, total)) = stem.rsplit_once("-of-") {
+        if let Some((prefix, part)) = prefix_and_part.rsplit_once('-') {
+            if part.len() == 5 && total.len() == 5 {
+                let count = total.parse::<u32>().ok()?;
+                if part != "00001" || count == 0 {
+                    return None;
+                }
+                return (1..=count).try_fold(0u64, |sum, index| {
+                    let ext = path.extension()?.to_str()?;
+                    let shard = path.with_file_name(format!("{prefix}-{index:05}-of-{count:05}.{ext}"));
+                    sum.checked_add(shard.metadata().ok()?.len())
+                });
+            }
+        }
+    }
+    path.metadata().ok().map(|metadata| metadata.len())
+}
+
 pub fn scan_local_models(workspace: &Path, custom_dir: Option<&str>) -> Vec<LocalModelItem> {
     let mut items = Vec::new();
     let settings = AppSettings::load(workspace);
@@ -93,6 +121,12 @@ pub fn scan_local_models(workspace: &Path, custom_dir: Option<&str>) -> Vec<Loca
                         if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
                             let ext_lower = ext.to_lowercase();
                             let ext_owned = ext.to_string();
+                            let is_projector = fname.to_ascii_lowercase().contains("projector")
+                                || fname.to_ascii_lowercase().contains("mmproj");
+                            if (ext_lower == "gguf" && auxiliary_model_file(fname))
+                                || (ext_lower == "safetensors" && is_projector) {
+                                continue;
+                            }
                             if ext_lower == "safetensors" {
                                 safetensors_files.push(path);
                             } else if matches!(ext_lower.as_str(), "gguf" | "bin" | "pth")
@@ -131,11 +165,23 @@ pub fn scan_local_models(workspace: &Path, custom_dir: Option<&str>) -> Vec<Loca
                     }
                 } else {
                     for (path, ext) in gguf_or_bin {
-                        let canon = path.canonicalize().unwrap_or(path);
+                        let bytes = if ext.eq_ignore_ascii_case("gguf") {
+                            let Some(bytes) = gguf_model_bytes(&path) else { continue; };
+                            bytes
+                        } else {
+                            path.metadata().map(|m| m.len()).unwrap_or(0)
+                        };
+                        let canon = if ext.eq_ignore_ascii_case("gguf") {
+                            path.parent().and_then(|parent| parent.canonicalize().ok())
+                                .and_then(|parent| path.file_name().map(|name| parent.join(name)))
+                                .unwrap_or(path)
+                        } else {
+                            path.canonicalize().unwrap_or(path)
+                        };
                         let p_str = canon.to_string_lossy().to_string();
                         if seen.insert(p_str.clone()) {
                             let size_gb =
-                                (canon.metadata().map(|m| m.len()).unwrap_or(0) as f64)
+                                (bytes as f64)
                                     / (1024.0 * 1024.0 * 1024.0);
                             items.push(LocalModelItem {
                                 id: canon
@@ -188,4 +234,27 @@ pub fn scan_local_models(workspace: &Path, custom_dir: Option<&str>) -> Vec<Loca
     }
     items.sort_by(|a, b| a.category.cmp(&b.category).then_with(|| a.name.cmp(&b.name)));
     items
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn split_gguf_is_listed_once_with_all_weight_bytes() {
+        let dir = std::env::temp_dir().join(format!("sytra-gguf-split-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&dir).unwrap();
+        let first = dir.join("model-00001-of-00002.gguf");
+        let second = dir.join("model-00002-of-00002.gguf");
+        std::fs::write(&first, b"GGUF").unwrap();
+        assert_eq!(gguf_model_bytes(&first), None);
+        std::fs::write(&second, b"GGUF1234").unwrap();
+        assert_eq!(gguf_model_bytes(&first), Some(12));
+        assert_eq!(gguf_model_bytes(&second), None);
+        assert!(auxiliary_model_file("dflash-model.gguf"));
+        assert!(auxiliary_model_file("model.lora.gguf"));
+        assert!(auxiliary_model_file("model-mm_projectors.safetensors"));
+        assert!(!auxiliary_model_file("Kairos-Archeion-MoE.gguf"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

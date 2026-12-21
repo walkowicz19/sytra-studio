@@ -1,550 +1,331 @@
 import { api } from '../../api'
 import { t } from '../../i18n.svelte'
-import type { VoiceEngineMode, VoiceRuntimeStatus } from '../../types'
+import type { VoiceRuntimeStatus } from '../../types'
 import {
-  computeRmsLevel,
-  detectSpeechLangTag,
-  downsampleFloat32,
-  encodePcm16WavBase64,
-  extractReadySentences,
+  computeRmsLevel, detectSpeechLangTag, downsampleFloat32,
+  encodePcm16WavBase64, extractReadySentences,
 } from './voiceHelpers'
 
-const VOICE_PREFS_KEY = 'sytra-chat-voice-prefs-v1'
-
-export interface VoicePrefs {
-  engine: VoiceEngineMode
-  voiceId: string
-  speed: number
-  autoSpeakReplies: boolean
-  proactiveEnabled: boolean
-  proactiveIntervalMins: number
-}
-
-const DEFAULT_PREFS: VoicePrefs = {
-  engine: 'browser',
-  voiceId: 'auto',
-  speed: 1.0,
-  autoSpeakReplies: false,
-  proactiveEnabled: false,
-  proactiveIntervalMins: 5,
-}
-
-function loadPrefs(): VoicePrefs {
+const KEY = 'sytra-chat-voice-prefs-v1'
+const defaults = { speed: 1, autoSpeakReplies: false, proactiveEnabled: false, proactiveIntervalMins: 5 }
+function loadPrefs() {
   try {
-    const raw = localStorage.getItem(VOICE_PREFS_KEY)
-    if (!raw) return { ...DEFAULT_PREFS }
-    const parsed = JSON.parse(raw) as Partial<VoicePrefs>
+    const old = JSON.parse(localStorage.getItem(KEY) || '{}')
     return {
-      engine: parsed.engine === 'kokoro' ? 'kokoro' : 'browser',
-      voiceId: typeof parsed.voiceId === 'string' && parsed.voiceId.trim() ? parsed.voiceId : 'auto',
-      speed: typeof parsed.speed === 'number' && parsed.speed >= 0.65 && parsed.speed <= 1.6 ? parsed.speed : 1.0,
-      autoSpeakReplies: Boolean(parsed.autoSpeakReplies),
-      proactiveEnabled: Boolean(parsed.proactiveEnabled),
-      proactiveIntervalMins:
-        typeof parsed.proactiveIntervalMins === 'number' && parsed.proactiveIntervalMins >= 1
-          ? Math.min(120, Math.round(parsed.proactiveIntervalMins))
-          : 5,
+      speed: Number.isFinite(old.speed) ? Math.max(0.65, Math.min(1.6, old.speed)) : 1,
+      autoSpeakReplies: Boolean(old.autoSpeakReplies),
+      proactiveEnabled: Boolean(old.proactiveEnabled),
+      proactiveIntervalMins: Math.max(1, Math.min(120, Number(old.proactiveIntervalMins) || 5)),
     }
-  } catch {
-    return { ...DEFAULT_PREFS }
-  }
+  } catch { return { ...defaults } }
 }
-
-export const voicePrefs = $state<VoicePrefs>(loadPrefs())
-
-export function saveVoicePrefs(): void {
-  try {
-    localStorage.setItem(VOICE_PREFS_KEY, JSON.stringify(voicePrefs))
-  } catch { /* ignore storage quota errors */ }
-}
+export const voicePrefs = $state(loadPrefs())
+export function saveVoicePrefs() { try { localStorage.setItem(KEY, JSON.stringify(voicePrefs)) } catch { /* storage unavailable */ } }
 
 export const voiceRuntime = $state({
   micState: 'idle' as 'idle' | 'listening' | 'recording' | 'transcribing' | 'error',
-  micLevel: 0,
-  liveMode: false,
-  speaking: false,
-  interimText: '',
-  statusNote: '',
-  kokoroStatus: null as VoiceRuntimeStatus | null,
+  micLevel: 0, liveMode: false, speaking: false, interimText: '', statusNote: '',
+  whisperStatus: null as VoiceRuntimeStatus | null,
 })
 
-interface SpeechRecognitionAlternativeLike {
-  transcript: string
-}
-interface SpeechRecognitionResultLike {
-  isFinal: boolean
-  0: SpeechRecognitionAlternativeLike
-}
-interface SpeechRecognitionEventLike {
-  resultIndex: number
-  results: ArrayLike<SpeechRecognitionResultLike>
-}
-interface SpeechRecognitionLike {
-  continuous: boolean
-  interimResults: boolean
-  lang: string
-  onresult: ((ev: SpeechRecognitionEventLike) => void) | null
-  onerror: ((ev: { error?: string }) => void) | null
-  onend: (() => void) | null
-  start: () => void
-  stop: () => void
-  abort: () => void
-}
-
-let recognition: SpeechRecognitionLike | null = null
-let audioCtx: AudioContext | null = null
-let mediaStream: MediaStream | null = null
-let scriptProcessor: ScriptProcessorNode | null = null
-let capturedChunks: Float32Array[] = []
-let recordedSampleRate = 16000
-let speechDetected = false
-let lastSpeechAt = 0
+let context: AudioContext | null = null
+let stream: MediaStream | null = null
+let processor: ScriptProcessorNode | null = null
+let sampleRate = 16000
+let epoch = 0
+let utterance = 0
+let chunks: Float32Array[] = []
+let preRoll: Float32Array[] = []
+let speechMs = 0
+let lastVoice = 0
+let touched = false
+let noiseFloor = 0.003
+let partialAt = 0
+let detectedLanguage = 'auto'
+let partialBusy = false
+let finalQueue = Promise.resolve()
+let finalPending = 0
 let transcriptHandler: ((text: string, autoSend: boolean) => void) | null = null
-let isStoppingCapture = false
-let setupPollTimer: ReturnType<typeof setInterval> | null = null
-
+let onBargeIn: (() => void) | null = null
+let setupPoll: ReturnType<typeof setInterval> | null = null
+let captureStarting: number | null = null
+let speechEpoch = 0
 let speechQueue: string[] = []
-let speechDrainActive = false
-let activeAudio: HTMLAudioElement | null = null
-let streamTextBuffer = ''
-let streamQueuedLen = 0
-let activeSpeechEpoch = 0
+let speechActive = false
+let finishSpeech: (() => void) | null = null
+let streamBuffer = ''
+let streamLength = 0
 
-export async function refreshKokoroStatus(): Promise<VoiceRuntimeStatus | null> {
+export async function refreshWhisperStatus() {
   try {
-    const st = await api.voiceStatus()
-    voiceRuntime.kokoroStatus = st
-    return st
-  } catch {
-    return null
-  }
+    const status = await api.voiceStatus()
+    voiceRuntime.whisperStatus = status
+    return status
+  } catch { return null }
 }
 
-export async function startKokoroSetup(): Promise<void> {
+export async function startWhisperSetup() {
+  if (setupPoll) return
   try {
     voiceRuntime.statusNote = t('chat.installingVoice')
-    const st = await api.setupKokoroVoice()
-    voiceRuntime.kokoroStatus = st
-    if (setupPollTimer) { clearInterval(setupPollTimer); setupPollTimer = null }
-    if (st.error) {
-      voiceRuntime.statusNote = st.error
-      return
-    }
-    if (!st.installing && (st.stage === 'ready' || st.kokoro_model_ready)) {
+    const status = await api.setupWhisperVoice()
+    voiceRuntime.whisperStatus = status
+    if (status.error) { voiceRuntime.statusNote = status.error; return }
+    if (status.server_running && status.whisper_model_ready) {
       voiceRuntime.statusNote = t('chat.voiceReady')
-      voicePrefs.engine = 'kokoro'
-      saveVoicePrefs()
       return
     }
-    setupPollTimer = setInterval(async () => {
-      const latest = await refreshKokoroStatus()
+    setupPoll = setInterval(async () => {
+      const latest = await refreshWhisperStatus()
       if (!latest) return
-      if (latest.error) {
-        voiceRuntime.statusNote = latest.error
-        if (setupPollTimer) { clearInterval(setupPollTimer); setupPollTimer = null }
-      } else if (!latest.installing && (latest.stage === 'ready' || latest.kokoro_model_ready)) {
-        voiceRuntime.statusNote = t('chat.voiceReady')
-        voicePrefs.engine = 'kokoro'
-        saveVoicePrefs()
-        if (setupPollTimer) { clearInterval(setupPollTimer); setupPollTimer = null }
-      } else if (latest.message) {
-        voiceRuntime.statusNote = latest.message
+      voiceRuntime.statusNote = latest.error || latest.message || voiceRuntime.statusNote
+      if (!latest.installing && (latest.server_running || latest.error)) {
+        if (setupPoll) clearInterval(setupPoll)
+        setupPoll = null
       }
-    }, 500)
-  } catch (err) {
-    voiceRuntime.statusNote = String(err)
-  }
+    }, 700)
+  } catch (error) { voiceRuntime.statusNote = String(error) }
 }
 
-function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
-  if (typeof window === 'undefined') return null
-  const w = window as unknown as Record<string, unknown>
-  return (w.SpeechRecognition || w.webkitSpeechRecognition || null) as (new () => SpeechRecognitionLike) | null
+function combine(parts: Float32Array[]) {
+  const samples = new Float32Array(parts.reduce((n, part) => n + part.length, 0))
+  let offset = 0
+  for (const part of parts) { samples.set(part, offset); offset += part.length }
+  return downsampleFloat32(samples, sampleRate, 16000)
 }
 
-function releaseMediaNodes(): void {
-  if (scriptProcessor) {
-    try { scriptProcessor.disconnect() } catch { /* ignore */ }
-    scriptProcessor.onaudioprocess = null
-    scriptProcessor = null
-  }
-  if (audioCtx) {
-    try { void audioCtx.close() } catch { /* ignore */ }
-    audioCtx = null
-  }
-  if (mediaStream) {
-    for (const tr of mediaStream.getTracks()) {
-      try { tr.stop() } catch { /* ignore */ }
+function resetUtterance() {
+  utterance += 1
+  chunks = []
+  preRoll = []
+  speechMs = 0
+  touched = false
+  partialAt = 0
+  detectedLanguage = 'auto'
+  voiceRuntime.interimText = ''
+}
+
+async function partialTranscript(now: number, captureEpoch: number) {
+  if (partialBusy || finalPending || !touched || speechMs < 700 || now - partialAt < 1200) return
+  partialAt = now
+  const current = utterance
+  const samples = combine(chunks)
+  partialBusy = true
+  try {
+    const result = await api.voiceTranscribe(encodePcm16WavBase64(samples, 16000), detectedLanguage, true)
+    if (epoch === captureEpoch && utterance === current) {
+      voiceRuntime.interimText = result.text.trim()
+      if ((result.language_probability ?? 0) >= 0.85 && result.language) detectedLanguage = result.language
     }
-    mediaStream = null
-  }
+  } catch { /* final recognition reports errors */ }
+  finally { partialBusy = false }
+}
+
+function finishUtterance(autoSend: boolean, captureEpoch: number) {
+  const samples = combine(chunks)
+  const language = detectedLanguage
+  resetUtterance()
+  if (samples.length < 3200 || computeRmsLevel(samples) < 0.004) return
+  finalPending += 1
+  voiceRuntime.micState = 'transcribing'
+  finalQueue = finalQueue.catch(() => {}).then(async () => {
+    if (captureEpoch !== epoch) return
+    try {
+      const result = await api.voiceTranscribe(encodePcm16WavBase64(samples, 16000), language, false)
+      if (captureEpoch !== epoch) return
+      const text = result.text.trim()
+      voiceRuntime.statusNote = text ? t('chat.heard', { text, language: result.language || 'local' }) : t('chat.noSpeech')
+      if (text) transcriptHandler?.(text, autoSend)
+    } catch (error) {
+      if (captureEpoch === epoch) {
+        voiceRuntime.statusNote = t('chat.whisperError', { error: String(error) })
+        voiceRuntime.micState = 'error'
+      }
+    }
+  }).finally(() => {
+    finalPending -= 1
+    if (captureEpoch === epoch && voiceRuntime.micState !== 'error') {
+      voiceRuntime.micState = voiceRuntime.liveMode && processor ? (touched ? 'recording' : 'listening') : 'idle'
+    }
+  })
+}
+
+function releaseMic() {
+  processor?.disconnect()
+  if (processor) processor.onaudioprocess = null
+  processor = null
+  if (context) void context.close().catch(() => {})
+  context = null
+  stream?.getTracks().forEach(track => track.stop())
+  stream = null
   voiceRuntime.micLevel = 0
 }
 
-async function flushWavToWhisper(autoSend: boolean): Promise<void> {
-  const chunks = capturedChunks
-  capturedChunks = []
-  if (!chunks.length) {
-    voiceRuntime.micState = voiceRuntime.liveMode && !voiceRuntime.speaking ? 'listening' : 'idle'
-    return
-  }
-
-  let total = 0
-  for (const c of chunks) total += c.length
-  const merged = new Float32Array(total)
-  let offset = 0
-  for (const c of chunks) {
-    merged.set(c, offset)
-    offset += c.length
-  }
-
-  const downsampled = downsampleFloat32(merged, recordedSampleRate, 16000)
-  if (computeRmsLevel(downsampled) < 0.004) {
-    voiceRuntime.micState = voiceRuntime.liveMode && !voiceRuntime.speaking ? 'listening' : 'idle'
-    return
-  }
-
-  voiceRuntime.micState = 'transcribing'
-  voiceRuntime.statusNote = t('chat.transcribing')
+async function beginCapture(autoSend: boolean) {
+  if (processor || captureStarting) return
+  const current = ++epoch
+  captureStarting = current
+  resetUtterance()
+  noiseFloor = 0.003
   try {
-    const b64 = encodePcm16WavBase64(downsampled, 16000)
-    const res = await api.voiceTranscribe(b64, 'auto')
-    const txt = (res?.text || '').trim()
-    voiceRuntime.statusNote = txt ? t('chat.heard', { language: res.language || t('chat.local'), text: txt }) : t('chat.noSpeech')
-    if (txt && transcriptHandler) {
-      transcriptHandler(txt, autoSend)
-    }
-  } catch (err) {
-    voiceRuntime.micState = 'error'
-    voiceRuntime.statusNote = t('chat.whisperError', { error: String(err) })
-    return
-  }
-
-  if (voiceRuntime.liveMode && !voiceRuntime.speaking) {
-    await startWavRecording(true)
-  } else {
-    voiceRuntime.micState = 'idle'
-  }
-}
-
-async function startWavRecording(autoSend: boolean): Promise<void> {
-  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-    voiceRuntime.micState = 'error'
-    voiceRuntime.liveMode = false
-    voiceRuntime.statusNote = t('chat.micUnavailable')
-    return
-  }
-  releaseMediaNodes()
-  capturedChunks = []
-  speechDetected = false
-  lastSpeechAt = performance.now()
-
-  try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-    audioCtx = new AudioCtx()
-    recordedSampleRate = audioCtx.sampleRate || 16000
-    const src = audioCtx.createMediaStreamSource(mediaStream)
-    scriptProcessor = audioCtx.createScriptProcessor(4096, 1, 1)
+    const acquired = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false, channelCount: 1 },
+    })
+    if (current !== epoch) { acquired.getTracks().forEach(track => track.stop()); return }
+    stream = acquired
+    context = new AudioContext({ latencyHint: 'interactive' })
+    sampleRate = context.sampleRate
+    const source = context.createMediaStreamSource(stream)
+    // A 1024-frame capture buffer keeps VAD and interruption responsive.
+    processor = context.createScriptProcessor(1024, 1, 1)
+    const mute = context.createGain()
+    mute.gain.value = 0
+    processor.connect(mute)
+    mute.connect(context.destination)
+    source.connect(processor)
+    await context.resume()
+    if (current !== epoch || !processor) return
     voiceRuntime.micState = autoSend ? 'listening' : 'recording'
-    voiceRuntime.statusNote = autoSend ? t('chat.listeningWhisper') : t('chat.recordingMic')
-
-    scriptProcessor.onaudioprocess = (ev) => {
-      if (isStoppingCapture || (voiceRuntime.liveMode && voiceRuntime.speaking)) return
-      const input = ev.inputBuffer.getChannelData(0)
-      const copy = new Float32Array(input.length)
-      copy.set(input)
-      capturedChunks.push(copy)
-
-      const rms = computeRmsLevel(copy)
+    voiceRuntime.statusNote = t('chat.listeningWhisper')
+    processor.onaudioprocess = event => {
+      if (current !== epoch) return
+      const samples = new Float32Array(event.inputBuffer.getChannelData(0))
+      const ms = samples.length * 1000 / sampleRate
+      const rms = computeRmsLevel(samples)
       voiceRuntime.micLevel = Math.min(100, Math.round(rms * 420))
       const now = performance.now()
-      if (rms > 0.015) {
-        speechDetected = true
-        lastSpeechAt = now
-        if (voiceRuntime.micState === 'listening') voiceRuntime.micState = 'recording'
-      } else if (autoSend && speechDetected && now - lastSpeechAt > 1150) {
-        releaseMediaNodes()
-        void flushWavToWhisper(true)
-      }
-    }
-
-    src.connect(scriptProcessor)
-    scriptProcessor.connect(audioCtx.destination)
-  } catch (err) {
-    releaseMediaNodes()
-    voiceRuntime.micState = 'error'
-    voiceRuntime.liveMode = false
-    voiceRuntime.statusNote = t('chat.micPermission', { error: String(err) })
-  }
-}
-
-function startWebSpeech(autoSend: boolean, Ctor: new () => SpeechRecognitionLike): void {
-  try {
-    const rec = new Ctor()
-    recognition = rec
-    rec.continuous = autoSend
-    rec.interimResults = true
-    rec.lang = typeof navigator !== 'undefined' ? (navigator.language || 'en-US') : 'en-US'
-    voiceRuntime.micState = 'listening'
-    voiceRuntime.interimText = ''
-    voiceRuntime.statusNote = autoSend ? t('chat.listeningHandsFree') : t('chat.speakNow')
-
-    rec.onresult = (ev) => {
-      if (voiceRuntime.liveMode && voiceRuntime.speaking) return
-      let interim = ''
-      let finals = ''
-      for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
-        const res = ev.results[i]
-        const text = res?.[0]?.transcript || ''
-        if (res?.isFinal) finals += `${text} `
-        else interim += text
-      }
-      voiceRuntime.interimText = interim.trim()
-      if (finals.trim() && transcriptHandler) {
-        voiceRuntime.interimText = ''
-        transcriptHandler(finals.trim(), autoSend)
-        if (!autoSend) {
-          stopMicCapture(false)
+      const threshold = Math.max(0.012, noiseFloor * 3.5, voiceRuntime.speaking ? 0.025 : 0)
+      const voiced = rms > threshold
+      if (!touched) {
+        preRoll.push(samples)
+        while (preRoll.length * ms > 300) preRoll.shift()
+        if (!voiced) noiseFloor = noiseFloor * 0.96 + rms * 0.04
+        speechMs = voiced ? speechMs + ms : 0
+        if (speechMs >= (voiceRuntime.speaking ? 180 : 90)) {
+          touched = true
+          chunks = preRoll
+          preRoll = []
+          lastVoice = now
+          voiceRuntime.micState = 'recording'
+          if (autoSend) {
+            interruptSpeech()
+            onBargeIn?.()
+          }
         }
+        return
+      }
+      chunks.push(samples)
+      if (voiced) { lastVoice = now; speechMs += ms }
+      if ((autoSend && now - lastVoice > 500) || chunks.length * ms > 20000) {
+        finishUtterance(autoSend, current)
+      } else if (voiced) {
+        void partialTranscript(now, current)
       }
     }
-
-    rec.onerror = (ev) => {
-      const code = ev?.error || ''
-      recognition = null
-      if (code === 'aborted') return
-      // Desktop WebView2 offline often emits 'network' or 'service-not-allowed' for cloud Web Speech API.
-      // Automatically switch cleanly to offline Web Audio + Whisper local transcription.
-      if (['network', 'service-not-allowed', 'audio-capture'].includes(code)) {
-        void startWavRecording(autoSend)
-      } else {
-        voiceRuntime.micState = 'error'
-        voiceRuntime.liveMode = false
-        voiceRuntime.statusNote = t('chat.recognitionError', { error: code || t('chat.unknown') })
-      }
+  } catch (error) {
+    if (current === epoch) {
+      releaseMic()
+      voiceRuntime.liveMode = false
+      voiceRuntime.micState = 'error'
+      voiceRuntime.statusNote = t('chat.micPermission', { error: String(error) })
     }
-
-    rec.onend = () => {
-      recognition = null
-      if (voiceRuntime.liveMode && !voiceRuntime.speaking && !isStoppingCapture) {
-        startWebSpeech(true, Ctor)
-      } else if (voiceRuntime.micState === 'listening') {
-        voiceRuntime.micState = 'idle'
-      }
-    }
-
-    rec.start()
-  } catch {
-    recognition = null
-    void startWavRecording(autoSend)
-  }
+  } finally { if (captureStarting === current) captureStarting = null }
 }
 
-export function stopMicCapture(finalizeWav = true): void {
-  isStoppingCapture = true
-  if (recognition) {
-    try { recognition.abort() } catch { /* ignore */ }
-    recognition = null
-  }
-  const hadWav = capturedChunks.length > 0 && scriptProcessor !== null
-  releaseMediaNodes()
-  voiceRuntime.interimText = ''
-  if (hadWav && finalizeWav) {
-    void flushWavToWhisper(false)
-  } else if (voiceRuntime.micState !== 'transcribing') {
-    voiceRuntime.micState = 'idle'
-  }
-  isStoppingCapture = false
+export function stopMicCapture(finalize = true) {
+  captureStarting = null
+  releaseMic()
+  if (finalize && touched) finishUtterance(false, epoch)
+  else { epoch += 1; resetUtterance(); voiceRuntime.micState = 'idle' }
 }
 
-export function toggleDictation(onTranscript: (text: string, autoSend: boolean) => void): void {
-  transcriptHandler = onTranscript
-  if (voiceRuntime.liveMode) {
-    stopLiveVoiceChat()
-    return
-  }
-  if (voiceRuntime.micState === 'listening' || voiceRuntime.micState === 'recording') {
-    stopMicCapture(true)
-    return
-  }
-  const Ctor = getSpeechRecognitionCtor()
-  if (Ctor) {
-    startWebSpeech(false, Ctor)
-  } else {
-    void startWavRecording(false)
-  }
+export function toggleDictation(callback: (text: string, autoSend: boolean) => void) {
+  transcriptHandler = callback
+  if (voiceRuntime.liveMode) { stopLiveVoiceChat(); return }
+  if (processor || captureStarting) { stopMicCapture(true); return }
+  void startWhisperSetup()
+  void beginCapture(false)
 }
 
-export function startLiveVoiceChat(onTranscript: (text: string, autoSend: boolean) => void): void {
-  transcriptHandler = onTranscript
+export function startLiveVoiceChat(callback: (text: string, autoSend: boolean) => void, interrupt?: () => void) {
+  transcriptHandler = callback
+  onBargeIn = interrupt ?? null
+  stopMicCapture(false)
   voiceRuntime.liveMode = true
   voicePrefs.autoSpeakReplies = true
   saveVoicePrefs()
-  if (voiceRuntime.speaking) return
-  const Ctor = getSpeechRecognitionCtor()
-  if (Ctor) {
-    startWebSpeech(true, Ctor)
-  } else {
-    void startWavRecording(true)
-  }
+  void startWhisperSetup()
+  void beginCapture(true)
 }
 
-export function stopLiveVoiceChat(): void {
+export function stopLiveVoiceChat() {
   voiceRuntime.liveMode = false
   stopMicCapture(false)
   interruptSpeech()
+  if (setupPoll) { clearInterval(setupPoll); setupPoll = null }
   voiceRuntime.statusNote = t('chat.liveStopped')
 }
 
-export function resetStreamingSpeechTracker(): void {
-  streamTextBuffer = ''
-  streamQueuedLen = 0
-}
-
-export function pushStreamingSpeechText(fullContent: string): void {
+export function resetStreamingSpeechTracker() { streamBuffer = ''; streamLength = 0 }
+export function pushStreamingSpeechText(text: string) {
   if (!voicePrefs.autoSpeakReplies && !voiceRuntime.liveMode) return
-  const delta = fullContent.slice(streamQueuedLen)
-  if (!delta) return
-  streamQueuedLen = fullContent.length
-  streamTextBuffer += delta
-  const { sentences, remainder } = extractReadySentences(streamTextBuffer, false)
-  streamTextBuffer = remainder
-  for (const s of sentences) {
-    enqueueSpeechSentence(s)
-  }
+  streamBuffer += text.slice(streamLength)
+  streamLength = text.length
+  const result = extractReadySentences(streamBuffer, false)
+  streamBuffer = result.remainder
+  speechQueue.push(...result.sentences)
+  void drainSpeech()
 }
-
-export function flushStreamingSpeechText(): void {
-  if (!voicePrefs.autoSpeakReplies && !voiceRuntime.liveMode) {
-    streamTextBuffer = ''
-    streamQueuedLen = 0
-    return
+export function flushStreamingSpeechText() {
+  if (voicePrefs.autoSpeakReplies || voiceRuntime.liveMode) {
+    speechQueue.push(...extractReadySentences(streamBuffer, true).sentences)
+    void drainSpeech()
   }
-  const { sentences } = extractReadySentences(streamTextBuffer, true)
-  streamTextBuffer = ''
-  streamQueuedLen = 0
-  for (const s of sentences) {
-    enqueueSpeechSentence(s)
-  }
+  resetStreamingSpeechTracker()
 }
-
-export function enqueueSpeechSentence(text: string): void {
-  const trimmed = text.trim()
-  if (!trimmed) return
-  speechQueue.push(trimmed)
-  void drainSpeechQueue()
-}
-
-export function speakFullText(text: string): void {
+export function speakFullText(text: string) {
   interruptSpeech()
-  const { sentences } = extractReadySentences(text, true)
-  for (const s of sentences) {
-    speechQueue.push(s)
-  }
-  void drainSpeechQueue()
+  speechQueue.push(...extractReadySentences(text, true).sentences)
+  void drainSpeech()
 }
-
-export function interruptSpeech(): void {
-  activeSpeechEpoch += 1
+export function interruptSpeech() {
+  speechEpoch += 1
   speechQueue = []
-  if (activeAudio) {
-    try {
-      activeAudio.pause()
-      activeAudio.src = ''
-    } catch { /* ignore */ }
-    activeAudio = null
-  }
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try { window.speechSynthesis.cancel() } catch { /* ignore */ }
-  }
+  streamBuffer = ''
+  finishSpeech?.()
+  try { window.speechSynthesis?.cancel() } catch { /* no system voice */ }
   voiceRuntime.speaking = false
 }
 
-function playWavBase64(b64: string, mime: string, epoch: number): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (epoch !== activeSpeechEpoch || typeof Audio === 'undefined') {
-      resolve()
-      return
-    }
-    const audio = new Audio(`data:${mime};base64,${b64}`)
-    activeAudio = audio
-    audio.onended = () => {
-      if (activeAudio === audio) activeAudio = null
-      resolve()
-    }
-    audio.onerror = () => {
-      if (activeAudio === audio) activeAudio = null
-      reject(new Error('Audio element playback failed'))
-    }
-    const p = audio.play()
-    if (p && typeof p.catch === 'function') {
-      p.catch((err) => {
-        if (activeAudio === audio) activeAudio = null
-        reject(err)
-      })
-    }
+function speak(text: string, current: number): Promise<void> {
+  return new Promise(resolve => {
+    if (current !== speechEpoch || !window.speechSynthesis) { resolve(); return }
+    const language = detectSpeechLangTag(text)
+    const voices = window.speechSynthesis.getVoices().filter(voice => voice.localService)
+    const voice = voices.find(v => v.lang.toLowerCase() === language.toLowerCase())
+      ?? voices.find(v => v.lang.toLowerCase().startsWith(language.slice(0, 2)))
+      ?? voices.find(v => v.default) ?? voices[0]
+    if (!voice) { voiceRuntime.statusNote = t('chat.localVoiceUnavailable'); resolve(); return }
+    const message = new SpeechSynthesisUtterance(text)
+    message.voice = voice
+    message.lang = voice.lang
+    message.rate = voicePrefs.speed
+    finishSpeech = resolve
+    message.onend = message.onerror = () => { finishSpeech = null; resolve() }
+    try { window.speechSynthesis.speak(message) } catch { finishSpeech = null; resolve() }
   })
 }
 
-function speakWithBrowser(text: string, epoch: number): Promise<void> {
-  return new Promise((resolve) => {
-    if (epoch !== activeSpeechEpoch || typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      resolve()
-      return
-    }
-    try {
-      const utt = new SpeechSynthesisUtterance(text)
-      utt.rate = voicePrefs.speed
-      utt.lang = detectSpeechLangTag(text)
-      utt.onend = () => resolve()
-      utt.onerror = () => resolve()
-      window.speechSynthesis.speak(utt)
-    } catch {
-      resolve()
-    }
-  })
-}
-
-async function drainSpeechQueue(): Promise<void> {
-  if (speechDrainActive) return
-  speechDrainActive = true
-  const epoch = activeSpeechEpoch
-
-  // Pause active listening during playback so mic doesn't echo Lil Sytra
-  if (voiceRuntime.liveMode) {
-    stopMicCapture(false)
-  }
+async function drainSpeech() {
+  if (speechActive || !speechQueue.length) return
+  speechActive = true
+  const current = speechEpoch
   voiceRuntime.speaking = true
-
   try {
-    while (speechQueue.length && epoch === activeSpeechEpoch) {
-      const sentence = speechQueue.shift()!
-      if (voicePrefs.engine === 'kokoro') {
-        try {
-          const audioRes = await api.voiceSynthesize(sentence, voicePrefs.voiceId, voicePrefs.speed, 'auto')
-          if (epoch !== activeSpeechEpoch) break
-          await playWavBase64(audioRes.audio_base64, audioRes.mime, epoch)
-          continue
-        } catch (err) {
-          voiceRuntime.statusNote = t('chat.kokoroError', { error: String(err).slice(0, 60) })
-        }
-      }
-      await speakWithBrowser(sentence, epoch)
-    }
+    while (speechQueue.length && current === speechEpoch) await speak(speechQueue.shift()!, current)
   } finally {
-    speechDrainActive = false
-    if (epoch === activeSpeechEpoch) {
-      voiceRuntime.speaking = false
-      if (voiceRuntime.liveMode && transcriptHandler) {
-        const Ctor = getSpeechRecognitionCtor()
-        setTimeout(() => {
-          if (voiceRuntime.liveMode && !voiceRuntime.speaking && transcriptHandler) {
-            if (Ctor) startWebSpeech(true, Ctor)
-            else void startWavRecording(true)
-          }
-        }, 250)
-      }
-    }
+    speechActive = false
+    if (current === speechEpoch) voiceRuntime.speaking = false
+    if (speechQueue.length) void drainSpeech()
   }
 }

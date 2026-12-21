@@ -24,7 +24,7 @@ export function cleanSpeechText(raw: string, maxChars = 2400): string {
 
 /**
  * Extract complete spoken sentences incrementally from a live LLM token stream
- * so Kokoro-82M / TTS speaks low-latency sentences while tokens continue streaming.
+ * so the system voice speaks complete sentences while model tokens continue streaming.
  */
 export function extractReadySentences(
   buffer: string,

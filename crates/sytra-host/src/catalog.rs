@@ -104,6 +104,25 @@ mod tests {
     }
 
     #[test]
+    fn model_hub_prioritizes_recent_verified_repositories() {
+        let guider = Guider::new();
+        let entries = hub_entries(&guider, None, None);
+        let recent = entries.iter().take_while(|entry| !entry.tags.iter().any(|tag| tag == "legacy"))
+            .collect::<Vec<_>>();
+        assert!(recent.len() >= 40);
+        for id in [
+            "Qwen/Qwen4-35B-A3B",
+            "meta-models/Muse-Glimmer-1.5-30B",
+            "Walkowicz/kairos-sophia-3.0-moe-26b",
+            "Walkowicz/kairos-archeion-1.0-moe-13b",
+        ] {
+            assert!(recent.iter().any(|entry| entry.id == id));
+            assert!(require_catalog_download(&guider, id).is_ok());
+        }
+        assert!(require_catalog_download(&guider, "Qwen/Qwen2.5-0.5B-Instruct-GGUF").is_ok());
+    }
+
+    #[test]
     fn download_rejects_unknown_huggingface_ids() {
         let guider = Guider::new();
         let err = require_catalog_download(&guider, "totally-unknown/not-in-catalog").unwrap_err();

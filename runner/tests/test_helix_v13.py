@@ -428,3 +428,4 @@ def test_cuda_triton_fused_nf4_lora_and_chunked_ce_parity():
     ce_sum = chunked_cross_entropy_sum(hidden @ lm_head.T, labels, ignore_index=-100)
     ref_sum = torch.nn.functional.cross_entropy(hidden @ lm_head.T, labels, ignore_index=-100, reduction='sum')
     torch.testing.assert_close(ce_sum, ref_sum, atol=1e-4, rtol=1e-4)
+

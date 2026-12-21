@@ -39,7 +39,7 @@ pub struct AgentProfile {
     pub endpoint_url: Option<String>,
     #[serde(default)]
     pub skill_ids: Vec<String>,
-    /// `"sandbox"` (isolated 24/7 workspace), `"pc_ask"` (host PC per-call approval), or `"pc_auto"`
+    /// Isolated workspace, dedicated container computer, or host PC with explicit permissions.
     #[serde(default = "default_computer_mode")]
     pub computer_mode: String,
     #[serde(default)]
@@ -231,7 +231,7 @@ pub fn save_agent(workspace: &Path, mut agent: AgentProfile) -> Result<AgentProf
     agent.routine_interval_mins = agent.routine_interval_mins.clamp(1, 1440);
     if !matches!(
         agent.computer_mode.as_str(),
-        "sandbox" | "pc_ask" | "pc_auto"
+        "sandbox" | "dedicated" | "pc_ask" | "pc_auto"
     ) {
         agent.computer_mode = "sandbox".to_string();
     }
@@ -432,9 +432,18 @@ pub fn execute_agent_tool(
     };
     let agents = list_agents(workspace)?;
     let agent = agents.iter().find(|a| a.id == clean_agent);
-    let pc_allowed = agent.map(|a| a.computer_mode != "sandbox").unwrap_or(false);
+    let pc_allowed = agent.map(|a| matches!(a.computer_mode.as_str(), "pc_ask" | "pc_auto")).unwrap_or(false);
 
     match tool_name {
+        "computer_observe" | "computer_act" | "computer_quick" => {
+            let agent = agent.ok_or("Select a registered agent to use a computer.")?;
+            if !matches!(agent.computer_mode.as_str(), "dedicated" | "pc_ask" | "pc_auto") {
+                return Err("Choose a dedicated computer or authorize host PC access.".into());
+            }
+            crate::agent_runtime::dispatch(workspace, "computer", &json!({
+                "agent_id": agent.id, "tool": tool_name, "args": arguments
+            }))
+        }
         "workspace_list" => {
             let root = agent_workspace_dir(workspace, &clean_agent)?;
             let subdir = arguments.get("path").and_then(|v| v.as_str()).unwrap_or("");

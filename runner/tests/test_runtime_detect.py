@@ -23,6 +23,21 @@ def test_find_llama_server_in_tools_release(tmp_path, monkeypatch):
     assert found == [str(exe.resolve())]
 
 
+def test_find_llama_server_prefers_completed_versioned_runtime(tmp_path, monkeypatch):
+    from sytra_runner.runtime_detect import LLAMA_CPP_INSTALL_DIR, LLAMA_CPP_RELEASE
+
+    monkeypatch.delenv("SYTRA_LLAMA_SERVER", raising=False)
+    old = tmp_path / ".tools" / "llama.cpp" / "build" / "bin" / "Release" / "llama-server.exe"
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"old")
+    new = tmp_path / LLAMA_CPP_INSTALL_DIR / "llama-server.exe"
+    new.parent.mkdir(parents=True)
+    new.write_bytes(b"new")
+    assert find_llama_server(tmp_path) == [str(old.resolve())]
+    (new.parent / ".provision-ok").write_text(LLAMA_CPP_RELEASE)
+    assert find_llama_server(tmp_path) == [str(new.resolve())]
+
+
 def test_project_roots_includes_source_root_env(tmp_path, monkeypatch):
     checkout = tmp_path / "checkout"
     checkout.mkdir()

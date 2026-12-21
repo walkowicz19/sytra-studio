@@ -24,7 +24,7 @@ import shlex
 import shutil
 import subprocess
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Literal
 
@@ -32,10 +32,14 @@ from .architecture_adapters import (
     AdapterCompatibilityError,
     ArchitectureAdapter,
     adapter_by_id,
+    native_forward_candidate,
     resolve_architecture_adapter,
     validate_adapter_payload,
 )
-from .gguf_meta import read_gguf_layer_sizes, try_read_gguf_metadata
+from .gguf_meta import (
+    GgufMetadataError, gguf_auxiliary_kind, gguf_split_files,
+    read_gguf_layer_sizes, try_read_gguf_metadata,
+)
 from .helix_engine import (
     HELIX_STREAMING_FLOOR_TPS,
     build_helix_resource_plan,
@@ -51,6 +55,7 @@ from .memory_hierarchy import (
     plan_weight_placement,
 )
 from .runtime_detect import (
+    LLAMA_CPP_RELEASE,
     find_llama_server,
     find_sytra_engine,
     llama_server_provision_hint,
@@ -241,23 +246,33 @@ def inspect_model(model_path: str | Path) -> ModelArtifact:
     requested = Path(model_path).expanduser()
     if not requested.exists():
         raise ModelCompatibilityError(f"Model path does not exist: {requested}")
-    requested = requested.resolve()
+    # Keep the filename of Hub cache symlinks for GGUF shard and quantization detection.
+    requested = requested.parent.resolve() / requested.name if requested.is_file() else requested.resolve()
 
     if requested.is_file():
         if requested.suffix.lower() != ".gguf":
             raise ModelCompatibilityError(
                 "A standalone model file must be GGUF. For Safetensors, select the complete model directory."
             )
-        if requested.stat().st_size <= 0:
-            raise ModelCompatibilityError(f"GGUF file is empty: {requested}")
-        with requested.open("rb") as handle:
-            if handle.read(4) != b"GGUF":
-                raise ModelCompatibilityError(f"File does not contain a GGUF header: {requested}")
+        if gguf_auxiliary_kind(requested):
+            raise ModelCompatibilityError(f"{requested.name} is an auxiliary GGUF; select the complete base model.")
+        try:
+            shards = gguf_split_files(requested)
+        except GgufMetadataError as exc:
+            raise ModelCompatibilityError(str(exc)) from exc
+        requested = shards[0]
+        for shard in shards:
+            with shard.open("rb") as handle:
+                if handle.read(4) != b"GGUF":
+                    raise ModelCompatibilityError(f"File does not contain a GGUF header: {shard}")
+        model_root = requested.parent
+        if (model_root.parent / ".sytra-model.json").is_file():
+            model_root = model_root.parent
         projectors = sorted(
             path
-            for path in requested.parent.glob("*.gguf")
+            for path in model_root.glob("*.gguf")
             if path != requested
-            and ("mmproj" in path.name.lower() or "projector" in path.name.lower())
+            and gguf_auxiliary_kind(path) == "projector"
         )
         mmproj = next(
             (
@@ -272,7 +287,7 @@ def inspect_model(model_path: str | Path) -> ModelArtifact:
             with mmproj.open("rb") as handle:
                 if handle.read(4) != b"GGUF":
                     raise ModelCompatibilityError(f"Multimodal projector has no GGUF header: {mmproj}")
-        manifest = _manifest_metadata(requested.parent)
+        manifest = _manifest_metadata(model_root)
         try:
             adapter = resolve_architecture_adapter(
                 requested,
@@ -283,6 +298,10 @@ def inspect_model(model_path: str | Path) -> ModelArtifact:
         except AdapterCompatibilityError as exc:
             raise ModelCompatibilityError(str(exc)) from exc
         meta = try_read_gguf_metadata(requested)
+        if meta and meta.raw.get("general.type") == "adapter":
+            raise ModelCompatibilityError(f"{requested.name} is a LoRA adapter and requires its base GGUF.")
+        if meta and meta.raw.get("split.count", 1) != len(shards):
+            raise ModelCompatibilityError("GGUF split metadata does not match the available shards.")
         architecture = meta.architecture if meta else "gguf"
         name_lower = requested.name.lower()
         arch_lower = architecture.lower().replace("-", "_")
@@ -300,7 +319,7 @@ def inspect_model(model_path: str | Path) -> ModelArtifact:
             format="gguf",
             architecture=architecture,
             model_type=architecture,
-            size_bytes=requested.stat().st_size,
+            size_bytes=sum(shard.stat().st_size for shard in shards) + (mmproj.stat().st_size if mmproj else 0),
             is_moe=bool(meta and meta.is_moe),
             resolved_revision=manifest.get("resolved_revision"),
             mmproj_path=str(mmproj.resolve()) if mmproj else None,
@@ -333,12 +352,13 @@ def inspect_model(model_path: str | Path) -> ModelArtifact:
     ggufs = [
         path
         for path in all_ggufs
-        if "mmproj" not in path.name.lower() and "projector" not in path.name.lower()
+        if gguf_auxiliary_kind(path) is None
     ]
     tensor_files = [
         path
         for path in requested.rglob("*.safetensors")
         if ".cache" not in path.parts and not path.name.startswith(".")
+        and gguf_auxiliary_kind(path) != "projector"
     ]
 
     if ggufs and tensor_files:
@@ -347,11 +367,15 @@ def inspect_model(model_path: str | Path) -> ModelArtifact:
             "or a directory containing only one checkpoint format."
         )
     if ggufs:
-        if len(ggufs) != 1:
+        try:
+            model_files = {gguf_split_files(path)[0] for path in ggufs}
+        except GgufMetadataError as exc:
+            raise ModelCompatibilityError(str(exc)) from exc
+        if len(model_files) != 1:
             raise ModelCompatibilityError(
-                f"Directory contains {len(ggufs)} GGUF files. Select the exact model file to avoid loading the wrong quantization."
+                f"Directory contains {len(model_files)} GGUF models. Select the exact model file to avoid loading the wrong quantization."
             )
-        return inspect_model(ggufs[0])
+        return inspect_model(next(iter(model_files)))
     if not tensor_files:
         if adapter is None:
             raise ModelCompatibilityError(
@@ -473,7 +497,7 @@ def inspect_model(model_path: str | Path) -> ModelArtifact:
     return ModelArtifact(
         requested_path=str(requested),
         model_path=str(requested),
-        format="sytra_moe" if adapter is not None else "safetensors",
+        format="sytra_moe" if adapter is not None and native_forward_candidate(adapter, model_type) else "safetensors",
         architecture=str(architecture),
         model_type=model_type,
         size_bytes=size_bytes,
@@ -808,10 +832,11 @@ def build_backend_plan(
         )
     if selected == "sytra_moe" and (
         adapter is None or adapter.engine != "sytra_moe"
+        or (artifact.format == "safetensors" and not native_forward_candidate(adapter, artifact.model_type))
     ):
         raise ModelCompatibilityError(
-            "No native Sytra adapter matches this checkpoint. Create and validate an exact "
-            ".sytra-runtime.json contract; Sytra will not guess an architecture kernel."
+            "No executable native Sytra adapter matches this checkpoint. "
+            "Use a compatible GGUF with llama.cpp or a complete Safetensors checkpoint with vLLM."
         )
 
     effective_kv_quant = kv_norm
@@ -848,6 +873,7 @@ def build_backend_plan(
     compatible = True
     llama_offload: LlamaCppOffloadPlan | None = None
     runtime_version: str | None = None
+    moe_cache_mb = 0
 
     if selected == "llama_cpp":
         launcher = _find_llama_server(root)
@@ -858,6 +884,24 @@ def build_backend_plan(
             if not model_flag or not layers_flag:
                 raise ModelCompatibilityError('Installed llama.cpp does not advertise draft model and draft GPU-layer options')
         runtime_version = _llama_server_version(launcher) if launcher else None
+        modern_arch = artifact.architecture.lower() in {
+            "qwen4exp", "qwen4", "muse-glimmer", "inkling2_loop", "k2-horizon",
+            "dory", "lfm3",
+        }
+        build_match = re.search(r"\b(?:build\s+|version:\s*b?|b)(\d{4,})\b", runtime_version or "", re.IGNORECASE)
+        minimum_build = {
+            "qwen4exp": 12969,
+            "qwen4": 12969,
+            "inkling2_loop": 12648,
+            "muse-glimmer": 13489 if artifact.mmproj_path else 12969,
+        }.get(artifact.architecture.lower(), 10424)
+        if modern_arch and build_match and int(build_match[1]) < minimum_build:
+            compatible = False
+            reasons.append(
+                f"{artifact.architecture} requires a recent llama.cpp build. "
+                f"Update to Sytra's provisioned {LLAMA_CPP_RELEASE} or newer. "
+                + llama_server_provision_hint(root)
+            )
         layout = read_gguf_layer_sizes(artifact.model_path, artifact.n_layer) if artifact.n_layer else None
         if cpu_kv_cache and not _help_has(help_text, "--no-kv-offload", "-nkvo"):
             raise ModelCompatibilityError("Installed llama.cpp does not advertise CPU KV offload")
@@ -911,6 +955,21 @@ def build_backend_plan(
                 offload = candidate
         elif moe_expert_offload == "cpu":
             raise ModelCompatibilityError("CPU expert offload requires an MoE GGUF with readable tensor sizes and llama.cpp --cpu-moe support")
+        if (offload.cpu_moe and offload.strategy != "insufficient-memory"
+                and offload.gpu_layers > 0 and layout and _help_has(help_text, "--moe-cache-mib")):
+            # The cache is additional VRAM, so reserve only measured slack in
+            # the plan after weights, KV and runtime overhead.
+            cache_budget = min(
+                sum(layout[1]) // 1024**2,
+                max(0, vram_limit_mb - offload.peak_vram_mb),
+            )
+            if cache_budget >= 128:
+                moe_cache_mb = cache_budget
+                offload = replace(
+                    offload,
+                    peak_vram_mb=offload.peak_vram_mb + moe_cache_mb,
+                    notes=(*offload.notes, f"llama.cpp GPU expert cache reserves {moe_cache_mb} MiB from the VRAM budget."),
+                )
         llama_offload = offload
         if gpu_visible and offload.gpu_layers == 0 and not allow_cpu_only:
             compatible = False
@@ -949,7 +1008,11 @@ def build_backend_plan(
             ]
             if offload.cpu_moe:
                 command.append("--cpu-moe")
+            if moe_cache_mb:
+                command.extend(["--moe-cache-mib", str(moe_cache_mb)])
             if help_text:
+                if _help_has(help_text, "--jinja"):
+                    command.append("--jinja")
                 if _help_has(help_text, "-fa", "--flash-attn"):
                     command.extend(["-fa", "on" if flash_attention else "off"])
                 if _help_has(help_text, "-ctk") and llama_kv_type != "auto":
@@ -983,6 +1046,8 @@ def build_backend_plan(
                     f"Total routed experts {artifact.n_expert}; active per token {artifact.n_expert_used}."
                 )
     elif selected == "vllm":
+        if adapter:
+            warnings.append(f"{adapter.display_name} has no linked forward kernel for this checkpoint; planning vLLM execution.")
         launcher = _find_vllm()
         if gpu_memory and tensor_parallel > len(gpu_memory):
             compatible = False
@@ -1181,7 +1246,7 @@ def build_backend_plan(
             architecture=artifact.architecture,
             config=config,
         )
-        if selected == "sytra_moe" or artifact.is_moe
+        if selected == "sytra_moe"
         else None
     )
 
@@ -1227,6 +1292,7 @@ def build_backend_plan(
         **kv_snapshots,
         "gpu_layers": llama_offload.gpu_layers if llama_offload else None,
         "cpu_layers": llama_offload.cpu_layers if llama_offload else None,
+        "moe_cache_mb": moe_cache_mb or None,
         "peak_vram_mb": llama_offload.peak_vram_mb if llama_offload else required_vram_mb,
         "peak_ram_mb": llama_offload.peak_ram_mb + draft_reserve_mb if llama_offload else None,
         "draft_ram_reserve_mb": draft_reserve_mb or None,

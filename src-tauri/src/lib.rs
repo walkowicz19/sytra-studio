@@ -45,6 +45,7 @@ pub fn run() {
     let downloads = DownloadService::new(&workspace);
     let chat = ChatServer::new(&workspace);
     let voice = VoiceService::new(&workspace);
+    sytra_host::agent_runtime::start_for_scheduled_agents(&workspace);
     let state = AppState {
         archive: std::sync::Mutex::new(RunArchive::new(&runs_dir)),
         runner: std::sync::Mutex::new(JobRunner::new(&workspace)),
@@ -92,6 +93,7 @@ pub fn run() {
             commands::build_moe_index,
             commands::generate_moe_oracle,
             commands::start_chat_server,
+            commands::provision_llama_runtime,
             commands::get_model_settings,
             commands::set_model_settings,
             commands::stop_chat_server,
@@ -112,6 +114,7 @@ pub fn run() {
             commands::chat_http_relay_stream,
             commands::list_chat_agents,
             commands::save_chat_agent,
+            commands::agent_runtime,
             commands::delete_chat_agent,
             commands::list_agent_memories,
             commands::save_agent_memory,
@@ -121,8 +124,7 @@ pub fn run() {
             commands::search_web_direct,
             commands::unload_chat_model,
             commands::voice_status,
-            commands::setup_kokoro_voice,
-            commands::voice_synthesize,
+            commands::setup_whisper_voice,
             commands::voice_transcribe,
             commands::stop_voice_engine,
         ])
